@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { t } from '../lib/i18n';
 import { useServerStatus } from '../hooks/useServerStatus';
-import './Home.css';
+import './home.css';
 import { useApp, type PackServer } from '../context/AppContext';
 
 type LaunchProgress = {
