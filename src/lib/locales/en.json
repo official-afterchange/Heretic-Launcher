@@ -9,6 +9,7 @@
   "ui": {
     "home": {
       "play": "PLAY",
+      "chooseServer": "Choose a server",
       "download": {
         "starting": "Preparing download…",
         "preparing": "PREPARING…",
@@ -73,6 +74,9 @@
       }
     },
     "settings": {
+      "eyebrow": "PLAYER PREFERENCES",
+      "saved": "Preference saved.",
+      "loading": "Loading…",
       "general": {
         "title": "Configuration",
         "description": "Manage game and launcher settings"
@@ -87,7 +91,11 @@
       },
       "folder": {
         "title": "Installation Folder",
-        "description": "Game installation directory"
+        "description": "Root folder. Each server gets its own worlds, mods, and Minecraft settings.",
+        "choose": "Choose a folder",
+        "saved": "Installation folder saved.",
+        "reset": "Default installation folder restored.",
+        "default": "Use default folder"
       },
       "lang": {
         "title": "Language",
@@ -101,7 +109,10 @@
       },
       "java": {
         "title": "Java Executable Path",
-        "description": "Use 'java' to use the system Java, or provide an absolute path to an executable (javaw.exe)."
+        "description": "Leave empty to detect Java automatically, use 'java' to force system Java, or provide an absolute path. The required Java version is installed automatically at launch if needed.",
+        "detect_button": "Detect / install Java",
+        "checking": "Checking Java…",
+        "detected": "Java {{major}} is ready: {{path}}"
       },
       "ram": {
         "title": "Maximum RAM",
@@ -109,8 +120,16 @@
       },
       "mods": {
         "title": "Local Mods",
-        "description": "These mods (.jar files) will be loaded in addition to the server mods. Click below to add one.",
-        "add": "Click here to select .jar files"
+        "description": "Add or remove your own .jar mods. Modpack-managed mods cannot be removed here.",
+        "add": "Add .jar mods",
+        "choose": "Choose Minecraft mods",
+        "added": "Local mods added.",
+        "removed": "Local mod removed.",
+        "managed": "Modpack mod",
+        "local": "Local mod",
+        "empty": "No mods installed in this folder.",
+        "remove": "Remove {{name}}",
+        "removeShort": "Remove"
       }
     }
   },

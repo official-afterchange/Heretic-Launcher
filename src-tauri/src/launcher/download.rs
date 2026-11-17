@@ -1,6 +1,55 @@
 use sha1::{Digest, Sha1};
-use std::path::Path;
+use std::{
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
 use tokio::fs;
+
+fn unique_sibling(dest: &Path, suffix: &str) -> PathBuf {
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or_default();
+    let name = dest.file_name().unwrap_or_default().to_string_lossy();
+    dest.with_file_name(format!("{name}.{suffix}-{}-{nonce}", std::process::id()))
+}
+
+pub async fn write_atomic(dest: &Path, bytes: &[u8]) -> Result<(), String> {
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent)
+            .await
+            .map_err(|error| error.to_string())?;
+    }
+    let temporary = unique_sibling(dest, "part");
+    fs::write(&temporary, bytes)
+        .await
+        .map_err(|error| error.to_string())?;
+    if !dest.exists() {
+        return fs::rename(&temporary, dest).await.map_err(|error| {
+            let _ = std::fs::remove_file(&temporary);
+            error.to_string()
+        });
+    }
+
+    let backup = unique_sibling(dest, "previous");
+    fs::rename(dest, &backup).await.map_err(|error| {
+        let _ = std::fs::remove_file(&temporary);
+        error.to_string()
+    })?;
+    if let Err(error) = fs::rename(&temporary, dest).await {
+        let restore_error = fs::rename(&backup, dest).await.err();
+        let _ = fs::remove_file(&temporary).await;
+        return Err(match restore_error {
+            Some(restore_error) => {
+                format!("{error}; restauration de l’ancien fichier impossible : {restore_error}")
+            }
+            None => error.to_string(),
+        });
+    }
+    fs::remove_file(backup)
+        .await
+        .map_err(|error| error.to_string())
+}
 
 async fn sha1_of(path: &Path) -> Result<String, String> {
     let bytes = fs::read(path).await.map_err(|e| e.to_string())?;
@@ -23,7 +72,9 @@ pub async fn download_file(
     }
 
     if let Some(parent) = dest.parent() {
-        fs::create_dir_all(parent).await.map_err(|e| e.to_string())?;
+        fs::create_dir_all(parent)
+            .await
+            .map_err(|e| e.to_string())?;
     }
 
     let bytes = client
@@ -44,8 +95,5 @@ pub async fn download_file(
         }
     }
 
-    // On écrit dans un .part puis on renomme : pas de fichier à moitié téléchargé
-    let tmp = dest.with_extension("part");
-    fs::write(&tmp, &bytes).await.map_err(|e| e.to_string())?;
-    fs::rename(&tmp, dest).await.map_err(|e| e.to_string())
+    write_atomic(dest, &bytes).await
 }

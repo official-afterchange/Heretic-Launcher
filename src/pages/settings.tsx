@@ -1,167 +1,289 @@
-import { useState, useEffect } from 'react';
-import './Settings.css';
+import { useCallback, useEffect, useState } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+import { open } from '@tauri-apps/plugin-dialog';
+import { useApp } from '../context/AppContext';
+import { getLanguage, setLanguage, t } from '../lib/i18n';
+import './settings.css';
 
-import { t, setLanguage, getLanguage } from '../lib/i18n'; 
+interface LocalMod {
+  name: string;
+  size: number;
+  managed: boolean;
+}
+
+interface SettingsData {
+  installation_directory: string;
+  local_mods: LocalMod[];
+}
+
+const LOCALES = [
+  { code: 'fr', label: 'Français' },
+  { code: 'en', label: 'English' },
+];
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export default function Settings() {
-    const [selectedLang, setSelectedLang] = useState(getLanguage());
+  const { config, updateConfig, refresh } = useApp();
+  const [selectedLang, setSelectedLang] = useState(getLanguage());
+  const [ramMb, setRamMb] = useState(config?.ram_mb ?? 4096);
+  const [settingsData, setSettingsData] = useState<SettingsData | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
 
-    useEffect(() => {
-        const handleLangChange = () => {
-        setSelectedLang(getLanguage());
-        };
-        
-        window.addEventListener('languagechange', handleLangChange);
-        return () => window.removeEventListener('languagechange', handleLangChange);
-    }, []);
+  const loadSettings = useCallback(async () => {
+    try {
+      const data = await invoke<SettingsData>('get_settings_data');
+      setSettingsData(data);
+      setError('');
+    } catch (reason) {
+      setError(String(reason));
+    }
+  }, []);
 
-    const handleLanguageSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
-        const newLang = e.target.value;
-        setSelectedLang(newLang);
-        setLanguage(newLang);
-    };
+  useEffect(() => {
+    if (!config) return;
+    setRamMb(config.ram_mb);
+    if (config.language && config.language !== getLanguage()) {
+      setLanguage(config.language);
+      setSelectedLang(getLanguage());
+    }
+    void loadSettings();
+  }, [config, loadSettings]);
+
+  useEffect(() => {
+    const handleLanguageChange = () => setSelectedLang(getLanguage());
+    window.addEventListener('languagechange', handleLanguageChange);
+    return () => window.removeEventListener('languagechange', handleLanguageChange);
+  }, []);
+
+  const handleLanguageSelect = async (language: string) => {
+    setLanguage(language);
+    setSelectedLang(language);
+    try {
+      await updateConfig({ language });
+      setStatus(t('ui.settings.saved'));
+      setError('');
+    } catch (reason) {
+      setError(String(reason));
+    }
+  };
+
+  const handleRamChange = (value: number) => {
+    setRamMb(Math.max(2048, Math.min(16384, value)));
+  };
+
+  const saveRam = async () => {
+    try {
+      await updateConfig({ ram_mb: ramMb });
+      setError('');
+    } catch (reason) {
+      setError(String(reason));
+    }
+  };
+
+  const chooseInstallationDirectory = async () => {
+    try {
+      const selection = await open({
+        directory: true,
+        multiple: false,
+        title: t('ui.settings.folder.choose'),
+      });
+      if (typeof selection !== 'string') return;
+      setBusy(true);
+      const directory = await invoke<string>('set_installation_directory', { directory: selection });
+      await refresh();
+      setSettingsData((current) => current ? { ...current, installation_directory: directory } : current);
+      setStatus(t('ui.settings.folder.saved'));
+      setError('');
+      await loadSettings();
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resetInstallationDirectory = async () => {
+    try {
+      setBusy(true);
+      const directory = await invoke<string>('set_installation_directory', { directory: null });
+      await refresh();
+      setSettingsData((current) => current ? { ...current, installation_directory: directory } : current);
+      setStatus(t('ui.settings.folder.reset'));
+      setError('');
+      await loadSettings();
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addLocalMods = async () => {
+    try {
+      const selection = await open({
+        multiple: true,
+        title: t('ui.settings.mods.choose'),
+        filters: [{ name: 'Minecraft mods', extensions: ['jar'] }],
+      });
+      if (!selection || typeof selection === 'string') return;
+      setBusy(true);
+      const mods = await invoke<LocalMod[]>('add_local_mods', { sourcePaths: selection });
+      setSettingsData((current) => current ? { ...current, local_mods: mods } : current);
+      setStatus(t('ui.settings.mods.added'));
+      setError('');
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeLocalMod = async (name: string) => {
+    try {
+      setBusy(true);
+      const mods = await invoke<LocalMod[]>('remove_local_mod', { name });
+      setSettingsData((current) => current ? { ...current, local_mods: mods } : current);
+      setStatus(t('ui.settings.mods.removed'));
+      setError('');
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div id="settings">
       <header className="settings-header">
+        <p className="settings-eyebrow">{t('ui.settings.eyebrow')}</p>
         <h1>{t('ui.settings.general.title')}</h1>
         <p>{t('ui.settings.general.description')}</p>
       </header>
 
       <div className="settings-content">
-        <div className="settings-group">
+        <section className="settings-group">
           <div className="settings-item">
-            <div className="item-info">
-              <label htmlFor="server-url-input">{t('ui.settings.sync.title')}</label>
+            <div className="settings-heading">
+              <div>
+                <h2>{t('ui.settings.ram.title')}</h2>
+                <p className="settings-description">{t('ui.settings.ram.description')}</p>
+              </div>
+              <span className="settings-value-badge">
+                {ramMb % 1024 === 0 ? `${ramMb / 1024}` : (ramMb / 1024).toFixed(1)} GB
+              </span>
             </div>
-            <input 
-              type="text" 
-              id="server-url-input" 
-              className="settings-input"
-              placeholder="http://185.146... (Laisser vide pour désactiver)" 
+            <input
+              type="range"
+              id="ram-slider"
+              min="2"
+              max="16"
+              step="1"
+              value={Math.round(ramMb / 1024)}
+              disabled={!config || busy}
+              onChange={(event) => handleRamChange(Number(event.target.value) * 1024)}
+              onPointerUp={() => { void saveRam(); }}
+              onKeyUp={() => { void saveRam(); }}
+              onBlur={() => { void saveRam(); }}
+              aria-label={t('ui.settings.ram.title')}
             />
-            <p className="settings-description">{t('ui.settings.sync.description')}</p>
+            <div className="range-labels"><span>2 GB</span><span>16 GB</span></div>
           </div>
-        </div>
-        <div className="separator"></div>
+        </section>
 
-        <div className="settings-group">
+        <section className="settings-group">
           <div className="settings-item">
-            <div className="item-info">
-              <label htmlFor="mc-ip-input">{t('ui.settings.mc_ip.title')}</label>
+            <div className="settings-heading">
+              <div>
+                <h2>{t('ui.settings.folder.title')}</h2>
+                <p className="settings-description">{t('ui.settings.folder.description')}</p>
+              </div>
             </div>
-            <input 
-              type="text" 
-              id="mc-ip-input" 
-              className="settings-input"
-              placeholder="play.server.com (Laisser vide pour désactiver)" 
-            />
-            <p className="settings-description">{t('ui.settings.mc_ip.description')}</p>
+            <div className="settings-path" title={settingsData?.installation_directory ?? ''}>
+              {settingsData?.installation_directory ?? t('ui.settings.loading')}
+            </div>
+            <div className="settings-actions">
+              <button type="button" className="settings-action-button" onClick={() => { void chooseInstallationDirectory(); }} disabled={busy || !config}>
+                {t('ui.settings.folder.choose')}
+              </button>
+              {config?.installation_dir && (
+                <button type="button" className="settings-secondary-button" onClick={() => { void resetInstallationDirectory(); }} disabled={busy}>
+                  {t('ui.settings.folder.default')}
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-        <div className="separator"></div>
+        </section>
 
-        <div className="settings-group">
+        <section className="settings-group">
           <div className="settings-item">
-            <div className="item-info">
-              <label htmlFor="game-dir-input">{t('ui.settings.folder.title')}</label>
+            <div className="settings-heading">
+              <div>
+                <h2>{t('ui.settings.lang.title')}</h2>
+                <p className="settings-description">{t('ui.settings.lang.description')}</p>
+              </div>
             </div>
-            <input type="text" id="game-dir-input" className="settings-input" placeholder=".butterfly" />
-            <p className="settings-description">{t('ui.settings.folder.description')}</p>
-          </div>
-        </div>
-        <div className="separator"></div>
-
-        <div className="settings-group">
-          <div className="settings-item">
-            <div className="item-info">
-              <label htmlFor="lang-select">{t('ui.settings.lang.title')}</label>
-            </div>
-            <select 
-              id="lang-select" 
-              className="settings-select" 
-              value={selectedLang} 
-              onChange={handleLanguageSelect}
+            <select
+              id="lang-select"
+              className="settings-select"
+              value={selectedLang}
+              onChange={(event) => { void handleLanguageSelect(event.target.value); }}
+              disabled={!config}
             >
-              <option value="en">English</option>
-              <option value="fr">Français</option>
-              <option value="es">Español</option>
-              <option value="de">Deutsch</option>
-              <option value="ar">العربية</option>
-            </select>
-            <p className="settings-description">{t('ui.settings.lang.description')}</p>
-          </div>
-        </div>
-        <div className="separator"></div>
-
-        <div className="settings-group">
-          <div className="settings-item">
-            <div className="item-info">
-              <label htmlFor="game-version-input">{t('ui.settings.minecraft.title')}</label>
-            </div>
-            <input type="text" id="game-version-input" className="settings-input" placeholder="1.20.1" />
-          </div>
-        </div>
-        <div className="separator"></div>
-
-        <div className="settings-group">
-          <div className="settings-item">
-            <div className="item-info">
-              <label htmlFor="loader-select">{t('ui.settings.loader.title')}</label>
-            </div>
-            <select id="loader-select" className="settings-select">
-              <option value="vanilla">Vanilla</option>
-              <option value="fabric">Fabric</option>
+              {LOCALES.map((locale) => <option key={locale.code} value={locale.code}>{locale.label}</option>)}
             </select>
           </div>
-        </div>
-        <div className="separator"></div>
+        </section>
 
-        <div className="settings-group">
+        <section className="settings-group settings-mods-group">
           <div className="settings-item">
-            <div className="item-info">
-              <label htmlFor="exec-path-input">{t('ui.settings.java.title')}</label>
+            <div className="settings-heading">
+              <div>
+                <h2>{t('ui.settings.mods.title')}</h2>
+                <p className="settings-description">{t('ui.settings.mods.description')}</p>
+              </div>
+              <span className="settings-value-badge">{settingsData?.local_mods.length ?? 0}</span>
             </div>
-            <input type="text" id="exec-path-input" className="settings-input" placeholder="java" />
-            <p className="settings-description">{t('ui.settings.java.description')}</p>
+            <button type="button" className="settings-action-button" onClick={() => { void addLocalMods(); }} disabled={busy || !settingsData}>
+              {t('ui.settings.mods.add')}
+            </button>
+            <ul className="mods-list">
+              {settingsData?.local_mods.map((mod) => (
+                <li className="mod-row" key={mod.name}>
+                  <div className="mod-details">
+                    <span className="mod-name">{mod.name}</span>
+                    <span className="mod-meta">
+                      {formatSize(mod.size)} · {mod.managed ? t('ui.settings.mods.managed') : t('ui.settings.mods.local')}
+                    </span>
+                  </div>
+                  {!mod.managed && (
+                    <button
+                      type="button"
+                      className="mod-remove-button"
+                      onClick={() => { void removeLocalMod(mod.name); }}
+                      disabled={busy}
+                      aria-label={t('ui.settings.mods.remove', { name: mod.name })}
+                    >
+                      {t('ui.settings.mods.removeShort')}
+                    </button>
+                  )}
+                </li>
+              ))}
+              {settingsData && settingsData.local_mods.length === 0 && (
+                <li className="mods-empty">{t('ui.settings.mods.empty')}</li>
+              )}
+            </ul>
           </div>
-        </div>
-        <div className="separator"></div>
-
-        <div className="settings-group">
-          <div className="settings-item">
-            <div className="item-info">
-              <label htmlFor="ram-slider">{t('ui.settings.ram.title')}</label>
-              <span id="ram-value">4 GB</span>
-            </div>
-            <input type="range" id="ram-slider" min="2" max="16" step="1" defaultValue="4" />
-            <div className="range-labels">
-              <span>2 GB</span>
-              <span id="ram-max-label">16 GB</span>
-            </div>
-            <p className="settings-description">
-              {t('ui.settings.ram.description')}
-            </p>
-          </div>
-        </div>
-        <div className="separator"></div>
-
-        <div className="settings-group">
-          <div className="settings-item">
-            <div className="item-info">
-              <label htmlFor="mod-file-input">{t('ui.settings.mods.title')}</label>
-            </div>
-            <p className="settings-description">
-              {t('ui.settings.mods.description')}
-            </p>
-            <input type="file" id="mod-file-input" accept=".jar" style={{ display: 'none' }} multiple />
-            <div id="mods-dropzone" className="dropzone" title="Cliquez pour choisir un mod">
-              <p>{t('ui.settings.mods.add')}</p>
-            </div>
-            <ul id="local-mods-list" className="mods-list"></ul>
-          </div>
-        </div>
+        </section>
       </div>
+
+      {status && !error && <p className="settings-status" role="status">{status}</p>}
+      {error && <p className="settings-error" role="alert">{error}</p>}
     </div>
   );
 }

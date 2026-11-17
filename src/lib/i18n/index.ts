@@ -57,6 +57,20 @@ export function setLanguage(lang: string) {
   }
 }
 
+export function applyLanguage(lang: string) {
+  if (!dictionaries[lang]) return;
+  currentLang = lang;
+  if (typeof document !== 'undefined') {
+    const dict = dictionaries[lang];
+    document.documentElement.lang = lang;
+
+    const appObj = dict.app;
+    const appDir = appObj && typeof appObj === 'object' && 'dir' in appObj ? (appObj.dir as string) : undefined;
+    document.documentElement.dir = appDir || (lang === 'ar' ? 'rtl' : 'ltr');
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('languagechange'));
+}
+
 export function getLanguage(): string {
   return currentLang;
 }

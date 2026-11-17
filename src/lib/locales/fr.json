@@ -9,6 +9,7 @@
   "ui": {
     "home": {
       "play": "JOUER",
+      "chooseServer": "Choisir un serveur",
       "download": {
         "starting": "Préparation du téléchargement…",
         "preparing": "PRÉPARATION…",
@@ -73,6 +74,9 @@
       }
     },
     "settings": {
+      "eyebrow": "PRÉFÉRENCES DU JOUEUR",
+      "saved": "Préférence enregistrée.",
+      "loading": "Chargement…",
       "general": {
         "title": "Configuration",
         "description": "Gérez les paramètres du jeu et du launcher"
@@ -87,7 +91,11 @@
       },
       "folder": {
         "title": "Dossier d'installation",
-        "description": "Dossier d'installation du jeu"
+        "description": "Dossier racine. Chaque serveur y aura ses propres mondes, mods et réglages Minecraft.",
+        "choose": "Choisir un dossier",
+        "saved": "Dossier d’installation enregistré.",
+        "reset": "Dossier d’installation par défaut restauré.",
+        "default": "Utiliser le dossier par défaut"
       },
       "lang": {
         "title": "Langue",
@@ -101,7 +109,10 @@
       },
       "java": {
         "title": "Chemin de l'exécutable Java"  ,
-        "description": "Mettez 'java' pour utiliser le java du système, ou un chemin absolu vers un exécutable (javaw.exe)."
+        "description": "Laissez vide pour détecter Java automatiquement, utilisez 'java' pour forcer Java système, ou indiquez un chemin absolu. Java requis est installé automatiquement au lancement si nécessaire.",
+        "detect_button": "Détecter / installer Java",
+        "checking": "Vérification de Java…",
+        "detected": "Java {{major}} prêt : {{path}}"
       },
       "ram": {
         "title": "Mémoire vive maximale",
@@ -109,8 +120,16 @@
       },
       "mods": {
         "title": "Mods Locaux",
-        "description": "Ces mods (fichiers .jar) seront chargés en plus des mods du serveur. Cliquez ci-dessous pour en ajouter un.",
-        "add": "Cliquez ici pour sélectionner des fichiers .jar"
+        "description": "Ajoutez ou retirez vos mods .jar personnels. Les mods du modpack ne peuvent pas être supprimés ici.",
+        "add": "Ajouter des mods .jar",
+        "choose": "Choisir des mods Minecraft",
+        "added": "Mods locaux ajoutés.",
+        "removed": "Mod local supprimé.",
+        "managed": "Mod du modpack",
+        "local": "Mod local",
+        "empty": "Aucun mod installé dans ce dossier.",
+        "remove": "Supprimer {{name}}",
+        "removeShort": "Retirer"
       }
     }
   },

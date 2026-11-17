@@ -20,7 +20,7 @@ pub struct StatusJson {
 #[derive(Deserialize)]
 struct PlayersJson {
     online: u32,
-    max: u32
+    max: u32,
 }
 
 fn write_varint(buf: &mut Vec<u8>, mut v: u32) {
@@ -79,7 +79,10 @@ async fn query(host: &str, port: u16) -> Result<ServerStatus, String> {
     let _packet_id = read_varint(&mut stream).await?;
     let json_len = read_varint(&mut stream).await? as usize;
     let mut json = vec![0u8; json_len];
-    stream.read_exact(&mut json).await.map_err(|e| e.to_string())?;
+    stream
+        .read_exact(&mut json)
+        .await
+        .map_err(|e| e.to_string())?;
     let status: StatusJson = serde_json::from_slice(&json).map_err(|e| e.to_string())?;
 
     // 4. Ping (id 0x01 + un i64 arbitraire), on mesure l'aller-retour
@@ -90,7 +93,10 @@ async fn query(host: &str, port: u16) -> Result<ServerStatus, String> {
     send_packet(&mut stream, &ping).await?;
     let _len = read_varint(&mut stream).await?;
     let mut pong = vec![0u8; 9]; // id (1 octet) + i64
-    stream.read_exact(&mut pong).await.map_err(|e| e.to_string())?;
+    stream
+        .read_exact(&mut pong)
+        .await
+        .map_err(|e| e.to_string())?;
     let ping_ms = start.elapsed().as_millis() as u64;
 
     Ok(ServerStatus {
@@ -101,12 +107,49 @@ async fn query(host: &str, port: u16) -> Result<ServerStatus, String> {
     })
 }
 
+fn parse_server_address(address: &str) -> Result<(String, u16), String> {
+    let address = address.trim();
+    if let Some(bracketed) = address.strip_prefix('[') {
+        let (host, suffix) = bracketed
+            .split_once(']')
+            .ok_or_else(|| "Adresse IPv6 invalide".to_string())?;
+        if host.is_empty() {
+            return Err("Adresse serveur vide".into());
+        }
+        let port = match suffix.strip_prefix(':') {
+            Some(port) => port.parse::<u16>().map_err(|_| "Port invalide")?,
+            None if suffix.is_empty() => 25565,
+            None => return Err("Adresse IPv6 invalide".into()),
+        };
+        if port == 0 {
+            return Err("Port invalide".into());
+        }
+        return Ok((host.to_owned(), port));
+    }
+
+    let colon_count = address.matches(':').count();
+    if colon_count > 1 {
+        return Ok((address.to_owned(), 25565));
+    }
+    if let Some((host, port)) = address.rsplit_once(':') {
+        if host.is_empty() {
+            return Err("Adresse serveur vide".into());
+        }
+        let port = port.parse::<u16>().map_err(|_| "Port invalide")?;
+        if port == 0 {
+            return Err("Port invalide".into());
+        }
+        return Ok((host.to_owned(), port));
+    }
+    if address.is_empty() || address.bytes().any(|byte| byte.is_ascii_whitespace()) {
+        return Err("Adresse serveur invalide".into());
+    }
+    Ok((address.to_owned(), 25565))
+}
+
 #[tauri::command]
 pub async fn get_server_status(address: String) -> Result<ServerStatus, String> {
-    let (host, port) = match address.rsplit_once(':') {
-        Some((h, p)) => (h.to_string(), p.parse::<u16>().map_err(|_| "Port invalide")?),
-        None => (address.clone(), 25565),
-    };
+    let (host, port) = parse_server_address(&address)?;
 
     // Timeout de 5 s, et un serveur injoignable = "offline" plutôt qu'une erreur
     match timeout(Duration::from_secs(5), query(&host, port)).await {
@@ -117,5 +160,34 @@ pub async fn get_server_status(address: String) -> Result<ServerStatus, String> 
             players_max: 0,
             ping_ms: 0,
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_server_address;
+
+    #[test]
+    fn parses_ipv4_with_port() {
+        assert_eq!(
+            parse_server_address("185.146.193.136:38742").unwrap(),
+            ("185.146.193.136".into(), 38742)
+        );
+    }
+
+    #[test]
+    fn parses_bracketed_ipv6_with_port() {
+        assert_eq!(
+            parse_server_address("[2001:db8::1]:25565").unwrap(),
+            ("2001:db8::1".into(), 25565)
+        );
+    }
+
+    #[test]
+    fn parses_ipv6_without_port() {
+        assert_eq!(
+            parse_server_address("2001:db8::1").unwrap(),
+            ("2001:db8::1".into(), 25565)
+        );
     }
 }

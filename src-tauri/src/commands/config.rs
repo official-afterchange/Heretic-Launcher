@@ -1,6 +1,6 @@
+use crate::storage::{config::Config, paths::AppPaths};
 use std::sync::Mutex;
 use tauri::State;
-use crate::storage::{config::Config, paths::AppPaths};
 
 #[tauri::command]
 pub fn get_config(config: State<'_, Mutex<Config>>) -> Config {
@@ -13,7 +13,8 @@ pub fn set_config(
     config: State<'_, Mutex<Config>>,
     paths: State<'_, AppPaths>,
 ) -> Result<(), String> {
+    let mut current = config.lock().map_err(|error| error.to_string())?;
     new_config.save(&paths.config)?;
-    *config.lock().unwrap() = new_config;
+    *current = new_config;
     Ok(())
 }

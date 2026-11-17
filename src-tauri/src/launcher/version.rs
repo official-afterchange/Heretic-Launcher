@@ -1,8 +1,8 @@
+use super::download::download_file;
+use crate::storage::paths::AppPaths;
 use serde::Deserialize;
 use std::collections::HashMap;
 use tokio::fs;
-use super::download::download_file;
-use crate::storage::paths::AppPaths;
 
 const MANIFEST_URL: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 
@@ -26,7 +26,6 @@ pub struct VersionMeta {
     pub main_class: String,
     pub asset_index: AssetIndexRef,
     pub downloads: Downloads,
-    pub java_version: Option<JavaVersion>,
     #[serde(default)]
     pub libraries: Vec<Library>,
     #[serde(default)]
@@ -52,13 +51,6 @@ pub struct AssetIndexRef {
     pub id: String,
     pub url: String,
     pub sha1: String,
-}
-
-#[derive(Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct JavaVersion {
-    pub component: String,
-    pub major_version: u32,
 }
 
 #[derive(Deserialize, Clone, Debug, Default)]
@@ -177,10 +169,6 @@ pub async fn resolve_fabric_loader_version(
     minecraft_version: &str,
     requested_version: Option<&str>,
 ) -> Result<String, String> {
-    if let Some(version) = requested_version.map(str::trim).filter(|version| !version.is_empty()) {
-        return Ok(version.to_owned());
-    }
-
     let url = format!("https://meta.fabricmc.net/v2/versions/loader/{minecraft_version}");
     let versions: Vec<FabricLoaderVersion> = client
         .get(url)
@@ -193,12 +181,32 @@ pub async fn resolve_fabric_loader_version(
         .await
         .map_err(|error| format!("Liste des versions Fabric invalide : {error}"))?;
 
+    select_fabric_loader_version(&versions, requested_version).ok_or_else(|| {
+        format!("Aucune version Fabric disponible pour Minecraft {minecraft_version}.")
+    })
+}
+
+fn select_fabric_loader_version(
+    versions: &[FabricLoaderVersion],
+    requested_version: Option<&str>,
+) -> Option<String> {
+    if let Some(requested) = requested_version
+        .map(str::trim)
+        .filter(|version| !version.is_empty())
+    {
+        if let Some(match_found) = versions
+            .iter()
+            .find(|entry| entry.loader.version == requested)
+        {
+            return Some(match_found.loader.version.clone());
+        }
+    }
+
     versions
         .iter()
         .find(|entry| entry.loader.stable)
         .or_else(|| versions.first())
         .map(|entry| entry.loader.version.clone())
-        .ok_or_else(|| format!("Aucune version Fabric disponible pour Minecraft {minecraft_version}."))
 }
 
 pub async fn apply_fabric_profile(
@@ -214,7 +222,9 @@ pub async fn apply_fabric_profile(
         .get(url)
         .send()
         .await
-        .map_err(|error| format!("Impossible de récupérer le profil Fabric {loader_version} : {error}"))?
+        .map_err(|error| {
+            format!("Impossible de récupérer le profil Fabric {loader_version} : {error}")
+        })?
         .error_for_status()
         .map_err(|error| format!("Profil Fabric {loader_version} indisponible : {error}"))?
         .json()
@@ -230,7 +240,9 @@ pub async fn apply_fabric_profile(
 
 #[cfg(test)]
 mod tests {
-    use super::{FabricProfile, FabricLoaderVersion};
+    use super::{
+        FabricLoaderInfo, FabricLoaderVersion, FabricProfile, select_fabric_loader_version,
+    };
 
     #[test]
     fn parses_fabric_profile_libraries_and_arguments() {
@@ -245,7 +257,10 @@ mod tests {
             }"#,
         ).unwrap();
 
-        assert_eq!(profile.main_class, "net.fabricmc.loader.impl.launch.knot.KnotClient");
+        assert_eq!(
+            profile.main_class,
+            "net.fabricmc.loader.impl.launch.knot.KnotClient"
+        );
         assert_eq!(profile.arguments.jvm.len(), 1);
         assert_eq!(profile.libraries.len(), 2);
         assert_eq!(profile.libraries[0].sha1.as_deref(), Some("abc123"));
@@ -254,11 +269,46 @@ mod tests {
 
     #[test]
     fn parses_fabric_loader_version_response() {
-        let versions: Vec<FabricLoaderVersion> = serde_json::from_str(
-            r#"[{"loader":{"version":"0.16.10","stable":true}}]"#,
-        ).unwrap();
+        let versions: Vec<FabricLoaderVersion> =
+            serde_json::from_str(r#"[{"loader":{"version":"0.16.10","stable":true}}]"#).unwrap();
         assert!(versions[0].loader.stable);
         assert_eq!(versions[0].loader.version, "0.16.10");
+    }
+
+    #[test]
+    fn falls_back_when_manifest_version_is_not_a_fabric_loader_version() {
+        let versions = vec![
+            FabricLoaderVersion {
+                loader: FabricLoaderInfo {
+                    version: "0.20.1".into(),
+                    stable: true,
+                },
+            },
+            FabricLoaderVersion {
+                loader: FabricLoaderInfo {
+                    version: "0.21.0-alpha.1".into(),
+                    stable: false,
+                },
+            },
+        ];
+        assert_eq!(
+            select_fabric_loader_version(&versions, Some("0.161.0+26.2")),
+            Some("0.20.1".into()),
+        );
+    }
+
+    #[test]
+    fn keeps_an_available_manifest_loader_version() {
+        let versions = vec![FabricLoaderVersion {
+            loader: FabricLoaderInfo {
+                version: "0.20.1".into(),
+                stable: true,
+            },
+        }];
+        assert_eq!(
+            select_fabric_loader_version(&versions, Some("0.20.1")),
+            Some("0.20.1".into()),
+        );
     }
 }
 
@@ -267,7 +317,10 @@ pub async fn fetch_version_meta(
     paths: &AppPaths,
     mc_version: &str,
 ) -> Result<VersionMeta, String> {
-    let local = paths.versions.join(mc_version).join(format!("{mc_version}.json"));
+    let local = paths
+        .versions
+        .join(mc_version)
+        .join(format!("{mc_version}.json"));
 
     // Déjà en cache et lisible : pas besoin du réseau
     if let Ok(raw) = fs::read_to_string(&local).await {
@@ -295,6 +348,8 @@ pub async fn fetch_version_meta(
 
     download_file(client, &entry.url, &local, Some(&entry.sha1)).await?;
 
-    let raw = fs::read_to_string(&local).await.map_err(|e| e.to_string())?;
+    let raw = fs::read_to_string(&local)
+        .await
+        .map_err(|e| e.to_string())?;
     serde_json::from_str(&raw).map_err(|e| e.to_string())
 }

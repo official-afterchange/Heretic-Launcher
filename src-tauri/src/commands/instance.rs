@@ -1,14 +1,14 @@
-use std::sync::Mutex;
-use tauri::State;
 use crate::storage::{
     config::Config,
-    instance::{slugify, Instance},
+    instance::{Instance, slugify},
     paths::AppPaths,
 };
+use std::sync::Mutex;
+use tauri::State;
 
 #[tauri::command]
 pub fn list_instances(paths: State<'_, AppPaths>) -> Result<Vec<Instance>, String> {
-    Instance::list(&paths.instances)
+    Instance::list(&paths.profiles)
 }
 
 #[tauri::command]
@@ -22,7 +22,7 @@ pub fn get_selected_instance(
         .selected_instance
         .clone()
         .ok_or("Aucune instance sélectionnée")?;
-    Instance::load(&paths.instances, &id)
+    Instance::load(&paths.profiles, &id)
 }
 
 #[tauri::command]
@@ -40,8 +40,9 @@ pub fn create_instance(
         loader_version: None,
         server_address: None,
         installed: false,
+        manifest_version: None,
     };
-    Instance::create(&paths.instances, instance)
+    Instance::create(&paths.profiles, instance)
 }
 
 #[tauri::command]
@@ -50,7 +51,7 @@ pub fn select_instance(
     paths: State<'_, AppPaths>,
     config: State<'_, Mutex<Config>>,
 ) -> Result<(), String> {
-    Instance::load(&paths.instances, &id)?; // vérifie qu'elle existe
+    Instance::load(&paths.profiles, &id)?; // vérifie qu'elle existe
     let mut cfg = config.lock().unwrap();
     cfg.selected_instance = Some(id);
     cfg.save(&paths.config)
@@ -65,5 +66,5 @@ pub fn delete_instance(
     if config.lock().unwrap().selected_instance.as_deref() == Some(id.as_str()) {
         return Err("Impossible de supprimer l'instance sélectionnée".into());
     }
-    Instance::delete(&paths.instances, &id)
+    Instance::delete(&paths.profiles, &id)
 }

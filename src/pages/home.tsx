@@ -4,16 +4,38 @@ import { listen } from '@tauri-apps/api/event';
 import { t } from '../lib/i18n';
 import { useServerStatus } from '../hooks/useServerStatus';
 import './Home.css';
-import { useApp } from '../context/AppContext';
+import { useApp, type PackServer } from '../context/AppContext';
 
 type LaunchProgress = {
   step: string;
   message: string;
 };
 
+function serverAddress(server: PackServer) {
+  const address = server.address ?? server.ip;
+  if (!address) return null;
+  const port = server.port ?? 25565;
+  if (address.startsWith('[')) {
+    const suffix = address.split(']').slice(1).join(']');
+    return /^:\d+$/.test(suffix) ? address : `${address}:${port}`;
+  }
+  const colonCount = (address.match(/:/g) ?? []).length;
+  if (colonCount > 1) return `[${address}]:${port}`;
+  if (colonCount === 1 && /^.+:\d+$/.test(address)) return address;
+  return `${address}:${port}`;
+}
+
 export default function Home() {
-  const { instance, config } = useApp();
-  const { status, loading } = useServerStatus(instance?.server_address);
+  const { instance, config, manifest, manifestError, updateConfig, refresh } = useApp();
+  const servers = manifest?.modpack.servers ?? [];
+  const selectedServer = servers.find((server) => server.id === config?.selected_server_id) ?? servers[0];
+  const selectedServerAddress = (selectedServer && serverAddress(selectedServer))
+    ?? manifest?.modpack.server_address
+    ?? instance?.server_address;
+  const selectedMinecraftVersion = selectedServer?.minecraft?.version
+    ?? manifest?.modpack.minecraft?.version
+    ?? instance?.minecraft_version;
+  const { status, loading } = useServerStatus(selectedServerAddress);
   const [preparing, setPreparing] = useState(false);
   const [gameRunning, setGameRunning] = useState(false);
   const [preparationMessage, setPreparationMessage] = useState('');
@@ -40,14 +62,14 @@ export default function Home() {
   }, []);
 
   const handlePlayClick = async () => {
-    if (preparing || gameRunning) return;
+    if (preparing || gameRunning || !manifest) return;
 
     setPreparing(true);
     setPreparationMessage(t('ui.home.download.starting'));
     try {
       const username = config?.player_username.trim() ?? '';
       if (!username) throw new Error(t('ui.home.download.usernameRequired'));
-      await invoke('launch_instance');
+      await invoke('launch_instance', { serverId: selectedServer?.id ?? null });
       setPreparationMessage(t('ui.home.download.started'));
       setGameRunning(true);
     } catch (error) {
@@ -55,6 +77,15 @@ export default function Home() {
       setPreparationMessage(`${t('ui.home.download.error')} ${String(error)}`);
     } finally {
       setPreparing(false);
+    }
+  };
+
+  const handleServerChange = async (serverId: string) => {
+    try {
+      await updateConfig({ selected_server_id: serverId });
+      await refresh();
+    } catch (error) {
+      setPreparationMessage(String(error));
     }
   };
 
@@ -74,15 +105,37 @@ export default function Home() {
 
           <div className="main-content">
             <div className="logo-container">
-              <img src="./assets/img/logo.png" alt="Butterfly Logo" />
+              <img src="./assets/img/logo.png" alt={manifest?.modpack.name ?? 'Modpack'} />
             </div>
 
-            <button className="play-button" onClick={handlePlayClick} disabled={preparing || gameRunning}>
-              <img src="./assets/img/play.png" alt="" />
-              <b>
-                <p>{preparing ? t('ui.home.download.preparing') : gameRunning ? t('ui.home.download.running') : t('ui.home.play')}</p>
-              </b>
-            </button>
+            <div className="play-controls">
+              {servers.length > 0 && (
+                <label className="server-select-wrap">
+                  <span>{t('ui.home.chooseServer')}</span>
+                  <select
+                    className="server-select"
+                    value={selectedServer?.id ?? ''}
+                    onChange={(event) => { void handleServerChange(event.target.value); }}
+                    disabled={preparing || gameRunning}
+                    aria-label={t('ui.home.chooseServer')}
+                  >
+                    {servers.map((server) => (
+                      <option key={server.id} value={server.id}>
+                        {server.name || server.id}{(server.address ?? server.ip)
+                          ? ` · ${serverAddress(server)}`
+                          : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <button className="play-button" onClick={handlePlayClick} disabled={preparing || gameRunning || !manifest}>
+                <img src="./assets/img/play.png" alt="" />
+                <b>
+                  <p>{preparing ? t('ui.home.download.preparing') : gameRunning ? t('ui.home.download.running') : t('ui.home.play')}</p>
+                </b>
+              </button>
+            </div>
             {preparationMessage && (
               <div className={`download-status${preparing ? ' is-active' : ''}`} role="status" aria-live="polite">
                 {preparing && <span className="download-spinner" aria-hidden="true" />}
@@ -91,7 +144,11 @@ export default function Home() {
             )}
           </div>
 
-          <p id="message">{t('dynamic.version_label')}</p>
+          <p id="message">
+            {manifest
+              ? `${manifest.modpack.name} ${manifest.modpack.version}${selectedMinecraftVersion ? ` · Minecraft ${selectedMinecraftVersion}` : ''}`
+              : manifestError ?? t('ui.home.download.preparing')}
+          </p>
         </div>
 
         <div className="sidebar-section">

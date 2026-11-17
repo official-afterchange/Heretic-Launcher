@@ -1,6 +1,6 @@
+use super::json;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use super::json;
 
 const FILE_NAME: &str = "config.json";
 
@@ -13,6 +13,10 @@ pub struct Config {
     pub close_on_launch: bool,
     pub selected_instance: Option<String>,
     pub player_username: String,
+    #[serde(default)]
+    pub installation_dir: Option<String>,
+    #[serde(default)]
+    pub selected_server_id: Option<String>,
 }
 
 impl Default for Config {
@@ -24,6 +28,8 @@ impl Default for Config {
             close_on_launch: false,
             selected_instance: None,
             player_username: String::new(),
+            installation_dir: None,
+            selected_server_id: None,
         }
     }
 }

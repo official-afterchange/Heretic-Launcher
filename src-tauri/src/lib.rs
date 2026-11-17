@@ -1,17 +1,18 @@
 mod commands;
-mod storage;
 mod launcher;
+mod storage;
 
 use std::sync::{Arc, Mutex, atomic::AtomicBool};
 use storage::{config::Config, instance::Instance, paths::AppPaths};
 use tauri::Manager;
 
-use crate::commands::launch::LaunchState;
+use crate::{commands::launch::LaunchState, launcher::manifest::ManifestState};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let paths = AppPaths::new(app.handle())?;
             let first_launch = paths.ensure()?;
@@ -21,16 +22,13 @@ pub fn run() {
 
             let mut config = Config::load_or_create(&paths.config)?;
 
-            let mut instances = Instance::list(&paths.instances)?;
-            if instances.is_empty() {
-                instances.push(Instance::create(&paths.instances, Instance::default())?);
-            }
+            let instances = Instance::list(&paths.profiles)?;
 
             let selected_ok = config
                 .selected_instance
                 .as_ref()
                 .is_some_and(|id| instances.iter().any(|i| &i.id == id));
-            if !selected_ok {
+            if !selected_ok && !instances.is_empty() {
                 config.selected_instance = Some(instances[0].id.clone());
                 config.save(&paths.config)?;
             }
@@ -38,18 +36,25 @@ pub fn run() {
             app.manage(paths);
             app.manage(Mutex::new(config));
             app.manage(LaunchState(Arc::new(AtomicBool::new(false))));
+            app.manage(ManifestState(Mutex::new(None)));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::minecraft::get_server_status,
             commands::config::get_config,
             commands::config::set_config,
+            commands::settings::get_settings_data,
+            commands::settings::set_installation_directory,
+            commands::settings::add_local_mods,
+            commands::settings::remove_local_mod,
             commands::instance::list_instances,
             commands::instance::get_selected_instance,
             commands::instance::create_instance,
             commands::instance::select_instance,
             commands::instance::delete_instance,
+            launcher::manifest::get_launcher_manifest,
             commands::launch::launch_instance,
+            commands::launch::detect_or_install_java,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
