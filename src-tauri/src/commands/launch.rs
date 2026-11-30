@@ -10,14 +10,15 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use md5::{Digest, Md5};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use sha1::Sha1;
-use sha2::{Sha256, Sha512};
+use sha2::{Digest, Sha256, Sha512};
 use tauri::{AppHandle, Emitter, State};
 use tokio::process::Command;
 
 use crate::{
+    auth::{AuthState, authlib_injector, http_client, session_for_launch, yggdrasil},
     launcher::{
         download::{download_file, write_atomic},
         manifest::{LauncherManifest, ManifestState},
@@ -30,34 +31,11 @@ use crate::{
 /// Empêche plusieurs préparations/lancements simultanés.
 pub struct LaunchState(pub Arc<AtomicBool>);
 
-fn offline_uuid(username: &str) -> String {
-    let digest = Md5::digest(format!("OfflinePlayer:{username}").as_bytes());
-    let mut bytes = [0_u8; 16];
-    bytes.copy_from_slice(&digest);
-    bytes[6] = (bytes[6] & 0x0f) | 0x30;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    let raw = hex::encode(bytes);
-    format!(
-        "{}-{}-{}-{}-{}",
-        &raw[0..8],
-        &raw[8..12],
-        &raw[12..16],
-        &raw[16..20],
-        &raw[20..32]
-    )
-}
-
-fn validate_username(username: &str) -> Result<(), String> {
-    if !(3..=16).contains(&username.len())
-        || !username
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || c == b'_')
-    {
-        return Err(
-            "Le pseudo hors ligne doit contenir 3 à 16 lettres, chiffres ou caractères _".into(),
-        );
-    }
-    Ok(())
+/// Identité du joueur authentifié via Heretic-IDP.
+struct LaunchIdentity {
+    name: String,
+    uuid: String,
+    access_token: String,
 }
 
 fn arguments_from_value(value: &ArgumentValue) -> Vec<String> {
@@ -84,7 +62,7 @@ fn collect_arguments(arguments: &[VersionArgument]) -> Vec<String> {
 
 fn substitutions(
     prepared: &Prepared,
-    username: &str,
+    identity: &LaunchIdentity,
     libraries_dir: &std::path::Path,
 ) -> HashMap<String, String> {
     let classpath_separator = if cfg!(windows) { ";" } else { ":" };
@@ -113,10 +91,14 @@ fn substitutions(
     );
     values.insert("${version_name}".into(), prepared.meta.id.clone());
     values.insert("${version_type}".into(), "release".into());
-    values.insert("${auth_player_name}".into(), username.into());
-    values.insert("${auth_uuid}".into(), offline_uuid(username));
-    values.insert("${auth_access_token}".into(), "0".into());
-    values.insert("${user_type}".into(), "legacy".into());
+    values.insert("${auth_player_name}".into(), identity.name.clone());
+    values.insert("${auth_uuid}".into(), identity.uuid.clone());
+    values.insert("${auth_access_token}".into(), identity.access_token.clone());
+    values.insert(
+        "${auth_session}".into(),
+        format!("token:{}:{}", identity.access_token, identity.uuid),
+    );
+    values.insert("${user_type}".into(), "mojang".into());
     values.insert("${user_properties}".into(), "{}".into());
     values.insert("${auth_xuid}".into(), String::new());
     values.insert("${clientid}".into(), String::new());
@@ -194,16 +176,20 @@ fn append_quick_play_server(game_args: &mut Vec<String>, address: &str) -> Resul
 
 fn build_game_arguments(
     prepared: &Prepared,
-    username: &str,
+    identity: &LaunchIdentity,
+    agent_args: Vec<String>,
     ram_mb: u32,
     libraries_dir: &std::path::Path,
     server_address: Option<&str>,
 ) -> Result<Vec<String>, String> {
-    let values = substitutions(prepared, username, libraries_dir);
-    let mut jvm = collect_arguments(&prepared.meta.arguments.jvm)
-        .iter()
-        .map(|arg| expand(arg, &values))
-        .collect::<Vec<_>>();
+    let values = substitutions(prepared, identity, libraries_dir);
+    // authlib-injector doit être chargé avant les arguments JVM de la version.
+    let mut jvm = agent_args;
+    jvm.extend(
+        collect_arguments(&prepared.meta.arguments.jvm)
+            .iter()
+            .map(|arg| expand(arg, &values)),
+    );
     let game_args = if let Some(legacy) = &prepared.meta.minecraft_arguments {
         legacy
             .split_whitespace()
@@ -719,11 +705,12 @@ async fn run(
     app: &AppHandle,
     paths: &AppPaths,
     config: &Mutex<Config>,
+    auth: &AuthState,
     manifest: &LauncherManifest,
     server_id: Option<&str>,
     launch_lock: Arc<AtomicBool>,
 ) -> Result<(), String> {
-    let (id, java_path, ram_mb, username, installation_dir) = {
+    let (id, java_path, ram_mb, installation_dir) = {
         let config = config.lock().map_err(|e| e.to_string())?;
         (
             config
@@ -732,11 +719,12 @@ async fn run(
                 .ok_or("Aucune instance sélectionnée")?,
             config.java_path.clone(),
             config.ram_mb,
-            config.player_username.trim().to_owned(),
             config.installation_dir.clone(),
         )
     };
-    validate_username(&username)?;
+    // Vérifie la session avant tout téléchargement pour échouer vite.
+    emit(app, "auth", "Vérification du compte Heretic…");
+    let (session, profile) = session_for_launch(auth, paths).await?;
 
     let selected_server = manifest.modpack.find_server(server_id).cloned();
     let server = selected_server.as_ref();
@@ -800,9 +788,29 @@ async fn run(
             format!("{error} Le manifest demande Java {target_java} (minimum {required_java}).")
         })?;
 
+    let authlib_injector = authlib_injector::ensure(app, paths).await?;
+    let metadata = yggdrasil::fetch_metadata(&http_client()?, &session.server_url).await?;
+    let agent_args = vec![
+        format!(
+            "-javaagent:{}={}",
+            authlib_injector.display(),
+            session.server_url
+        ),
+        format!(
+            "-Dauthlibinjector.yggdrasil.prefetched={}",
+            STANDARD.encode(metadata)
+        ),
+    ];
+    let identity = LaunchIdentity {
+        name: profile.name,
+        uuid: profile.id,
+        access_token: session.access_token,
+    };
+
     let args = build_game_arguments(
         &prepared,
-        &username,
+        &identity,
+        agent_args,
         ram_mb,
         &paths.libraries,
         server_address.as_deref(),
@@ -933,6 +941,7 @@ pub async fn launch_instance(
     config: State<'_, Mutex<Config>>,
     launching: State<'_, LaunchState>,
     manifest_state: State<'_, ManifestState>,
+    auth: State<'_, AuthState>,
 ) -> Result<(), String> {
     if launching.0.swap(true, Ordering::SeqCst) {
         return Err("Un lancement est déjà en cours".into());
@@ -960,6 +969,7 @@ pub async fn launch_instance(
         &app,
         &paths,
         &config,
+        &auth,
         &manifest,
         server_id.as_deref(),
         lock.clone(),

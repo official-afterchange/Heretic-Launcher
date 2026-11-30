@@ -20,8 +20,8 @@ use zip::ZipArchive;
 use super::{
     download::download_file,
     version::{
-        AssetIndex, AssetObject, Library, Rule, VersionMeta, apply_fabric_profile,
-        fetch_version_meta, resolve_fabric_loader_version,
+        AssetIndex, Library, Rule, VersionMeta, apply_fabric_profile, fetch_version_meta,
+        resolve_fabric_loader_version,
     },
 };
 use crate::storage::{instance::Instance, paths::AppPaths};
@@ -292,8 +292,7 @@ async fn prepare_assets(
         .await
         .map_err(|e| e.to_string())?;
     let index: AssetIndex = serde_json::from_slice(&index_bytes).map_err(|e| e.to_string())?;
-    let objects: Vec<(String, AssetObject)> = index.objects.into_iter().collect();
-    let total = objects.len();
+    let total = index.objects.len();
     let completed = Arc::new(AtomicUsize::new(0));
     let assets_root = paths.assets.clone();
     let progress_app = app.clone();
@@ -303,7 +302,7 @@ async fn prepare_assets(
         "assets",
         format!("Téléchargement des ressources Minecraft (0/{total})…"),
     );
-    stream::iter(objects.into_iter().map(|(_, object)| {
+    stream::iter(index.objects.into_iter().map(|(_, object)| {
         let client = client.clone();
         let assets_root = assets_root.clone();
         let completed = completed.clone();

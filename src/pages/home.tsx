@@ -11,6 +11,43 @@ type LaunchProgress = {
   message: string;
 };
 
+type NewsEntry = {
+  title?: string;
+  body?: string;
+  date?: string;
+  url?: string;
+};
+
+function displayText(value: unknown): string | undefined {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : undefined;
+}
+
+function newsEntries(value: unknown): NewsEntry[] {
+  const records = Array.isArray(value)
+    ? value
+    : value && typeof value === 'object'
+      ? (() => {
+          const container = value as Record<string, unknown>;
+          const nested = container.items ?? container.articles ?? container.news ?? container.data;
+          return Array.isArray(nested) ? nested : [value];
+        })()
+      : value == null ? [] : [value];
+
+  return records.flatMap((record): NewsEntry[] => {
+    if (typeof record === 'string' || typeof record === 'number') {
+      return [{ body: String(record) }];
+    }
+    if (!record || typeof record !== 'object') return [];
+
+    const item = record as Record<string, unknown>;
+    const title = displayText(item.title ?? item.name);
+    const body = displayText(item.content ?? item.body ?? item.description ?? item.text ?? item.message);
+    const date = displayText(item.date ?? item.published_at ?? item.publishedAt ?? item.created_at);
+    const url = displayText(item.url ?? item.link);
+    return title || body ? [{ title, body, date, url }] : [];
+  });
+}
+
 function serverAddress(server: PackServer) {
   const address = server.address ?? server.ip;
   if (!address) return null;
@@ -26,9 +63,10 @@ function serverAddress(server: PackServer) {
 }
 
 export default function Home() {
-  const { instance, config, manifest, manifestError, updateConfig, refresh } = useApp();
+  const { instance, config, account, manifest, manifestError, updateConfig, refresh, refreshAccount } = useApp();
   const servers = manifest?.modpack.servers ?? [];
   const selectedServer = servers.find((server) => server.id === config?.selected_server_id) ?? servers[0];
+  const news = newsEntries(selectedServer?.news ?? manifest?.news ?? manifest?.modpack.news);
   const selectedServerAddress = (selectedServer && serverAddress(selectedServer))
     ?? manifest?.modpack.server_address
     ?? instance?.server_address;
@@ -67,14 +105,15 @@ export default function Home() {
     setPreparing(true);
     setPreparationMessage(t('ui.home.download.starting'));
     try {
-      const username = config?.player_username.trim() ?? '';
-      if (!username) throw new Error(t('ui.home.download.usernameRequired'));
+      if (!account?.profile) throw new Error(t('ui.home.download.loginRequired'));
       await invoke('launch_instance', { serverId: selectedServer?.id ?? null });
       setPreparationMessage(t('ui.home.download.started'));
       setGameRunning(true);
     } catch (error) {
       console.error('Échec de la préparation de Minecraft :', error);
       setPreparationMessage(`${t('ui.home.download.error')} ${String(error)}`);
+      // Une session expirée est effacée côté backend : on resynchronise l'affichage.
+      void refreshAccount();
     } finally {
       setPreparing(false);
     }
@@ -155,7 +194,16 @@ export default function Home() {
           <div className="info-card news-card">
             <h3>{t('ui.home.news')}</h3>
             <div className="news-items">
-              {/* Contenu dynamique des news */}
+              {news.length > 0 ? news.map((item, index) => (
+                <article className="news-item" key={`${item.date ?? 'news'}-${item.title ?? index}`}>
+                  {item.date && <time className="news-date">{item.date}</time>}
+                  {item.title && <h4>{item.title}</h4>}
+                  {item.body && <p>{item.body}</p>}
+                  {item.url && <a className="news-link" href={item.url} target="_blank" rel="noreferrer">{item.url}</a>}
+                </article>
+              )) : (
+                <p className="news-empty">{t('ui.home.newsEmpty')}</p>
+              )}
             </div>
           </div>
 

@@ -16,11 +16,12 @@
         "ready": "Client Minecraft prêt, démarrage du jeu…",
         "started": "Minecraft a démarré.",
         "running": "EN COURS…",
-        "usernameRequired": "Ajoute et enregistre un pseudo de 3 à 16 caractères dans la page Compte avant de jouer.",
+        "loginRequired": "Connecte-toi à ton compte Heretic dans la page Compte avant de jouer.",
         "error": "Échec de la préparation :"
       },
       "searching": "Recherche...",
       "news": "Actualités",
+      "newsEmpty": "Aucune actualité pour le moment.",
       "server": "Serveur",
       "players": "Joueurs",
       "ping": "Ping",
@@ -46,31 +47,41 @@
     },
     "account": {
       "title": "Mon Compte",
-      "description": "Gérez votre identité en jeu",
+      "description": "Connecte-toi avec ton compte Heretic pour jouer",
       "eyebrow": "ESPACE JOUEUR",
+      "guest": "Invité",
+      "login": {
+        "eyebrow": "CONNEXION",
+        "title": "Compte Heretic",
+        "description": "Utilise ton adresse e-mail ou ton pseudo et ton mot de passe Heretic.",
+        "identifier": "E-mail ou pseudo",
+        "identifierPlaceholder": "joueur@exemple.fr",
+        "password": "Mot de passe",
+        "submit": "Se connecter",
+        "pending": "Connexion…",
+        "register": "Créer un compte",
+        "forgot": "Mot de passe oublié ?",
+        "server": "Serveur d'authentification : {{url}}"
+      },
       "list": {
         "title": "Mes profils",
         "count": "{{count}} profil(s)",
-        "unnamed": "Nouveau profil",
-        "local": "Compte local",
         "active": "Actif",
-        "add": "Ajouter un profil",
-        "note": "La gestion de plusieurs comptes connectés arrivera prochainement."
+        "choose": "Choisir",
+        "pick": "Choisis le profil avec lequel tu veux jouer.",
+        "note": "Pour changer de profil, déconnecte-toi puis reconnecte-toi. Les profils se créent depuis l'espace compte web.",
+        "empty": "Aucun profil sur ce compte. Crée-en un depuis l'espace compte web."
       },
       "details": {
-        "eyebrow": "PROFIL SÉLECTIONNÉ"
+        "eyebrow": "PROFIL SÉLECTIONNÉ",
+        "none": "Aucun profil sélectionné",
+        "uuid": "UUID",
+        "manage": "Gérer mon compte",
+        "logout": "Se déconnecter",
+        "online": "Compte Heretic"
       },
       "skin": {
         "overview": "Aperçu du Skin"
-      },
-      "user": {
-        "title": "Identité en jeu",
-        "description": "Choisissez le pseudo utilisé pour ce profil.",
-        "username": "Nom d'utilisateur",
-        "placeholder": "Ex. HereticPlayer",
-        "hint": "16 caractères maximum.",
-        "update": "Enregistrer le pseudo",
-        "saved": "Enregistré"
       }
     },
     "settings": {
@@ -108,7 +119,7 @@
         "title": "Loader"
       },
       "java": {
-        "title": "Chemin de l'exécutable Java"  ,
+        "title": "Chemin de l'exécutable Java",
         "description": "Laissez vide pour détecter Java automatiquement, utilisez 'java' pour forcer Java système, ou indiquez un chemin absolu. Java requis est installé automatiquement au lancement si nécessaire.",
         "detect_button": "Détecter / installer Java",
         "checking": "Vérification de Java…",

@@ -8,9 +8,21 @@ export interface Config {
     java_path: string | null;
     close_on_launch: boolean;
     selected_instance: string | null;
-    player_username: string;
     installation_dir: string | null;
     selected_server_id: string | null;
+}
+
+export interface GameProfile {
+    id: string;
+    name: string;
+}
+
+/** Session Heretic-IDP telle qu'exposée par le backend (sans jeton). */
+export interface Account {
+    server_url: string;
+    logged_in: boolean;
+    profile: GameProfile | null;
+    profiles: GameProfile[];
 }
 
 export interface Instance {
@@ -25,6 +37,7 @@ export interface Instance {
 
 export interface PackManifest {
     version: string;
+    news?: unknown;
     modpack: {
         id: string | number;
         name: string;
@@ -37,6 +50,7 @@ export interface PackManifest {
         servers?: PackServer[];
         server?: { ip?: string | null; port?: number | null } | null;
         server_address?: string | null;
+        news?: unknown;
     };
     count: number;
     mods?: Array<{
@@ -61,6 +75,7 @@ export interface PackServer {
     minecraft?: { version: string | number } | null;
     loader?: { type: string; version?: string | null } | null;
     java?: { version: number; minimum_version?: number } | null;
+    news?: unknown;
     mods?: PackManifest['mods'];
 }
 
@@ -68,6 +83,9 @@ interface AppState {
     manifest: PackManifest | null;
     manifestError: string | null;
   config: Config | null;
+  account: Account | null;
+  setAccount: (account: Account) => void;
+  refreshAccount: () => Promise<void>;
   instance: Instance | null;
   instances: Instance[];
   loading: boolean;
@@ -82,6 +100,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [manifest, setManifest] = useState<PackManifest | null>(null);
     const [manifestError, setManifestError] = useState<string | null>(null);
     const [config, setConfig] = useState<Config | null>(null);
+    const [account, setAccount] = useState<Account | null>(null);
     const [instance, setInstance] = useState<Instance | null>(null);
     const [instances, setInstances] = useState<Instance[]>([]);
     const [loading, setLoading] = useState(true);
@@ -123,9 +142,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
     }, []);
 
+    const refreshAccount = useCallback(async () => {
+        try {
+            setAccount(await invoke<Account>("get_account"));
+        } catch (e) {
+            console.error("Chargement du compte impossible :", e);
+        }
+    }, []);
+
     useEffect(() => {
         refresh();
-    }, [refresh]);
+        refreshAccount();
+    }, [refresh, refreshAccount]);
 
     const updateConfig = useCallback(
         async (patch: Partial<Config>) => {
@@ -147,7 +175,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     return (
         <AppContext.Provider
-        value={{ manifest, manifestError, config, instance, instances, loading, updateConfig, selectInstance, refresh }}
+        value={{ manifest, manifestError, config, account, setAccount, refreshAccount, instance, instances, loading, updateConfig, selectInstance, refresh }}
         >
         {children}
         </AppContext.Provider>

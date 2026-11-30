@@ -247,7 +247,7 @@
     padding-right: 5px;
 }
 
-/* .news-item {
+.news-item {
     padding-bottom: 12px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
@@ -270,7 +270,39 @@
     font-size: 0.85rem;
     line-height: 1.4;
     color: rgba(255, 255, 255, 0.8);
-} */
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.news-item h4 {
+    color: #fff;
+    font-size: 0.9rem;
+    line-height: 1.35;
+    margin: 0 0 6px;
+}
+
+.news-date {
+    display: inline-block;
+    background: #af4c4c;
+    font-size: 0.65rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-bottom: 7px;
+}
+
+.news-link {
+    display: inline-block;
+    margin-top: 7px;
+    color: #e98a8a;
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.news-empty {
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 0.82rem;
+}
 
 .server-stats {
     display: grid;

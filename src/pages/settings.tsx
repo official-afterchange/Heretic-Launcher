@@ -34,6 +34,11 @@ export default function Settings() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  const configuredRamMb = config?.ram_mb;
+  const configuredLanguage = config?.language;
+  const selectedInstance = config?.selected_instance;
+  const selectedServer = config?.selected_server_id;
+  const installationDirectory = config?.installation_dir;
 
   const loadSettings = useCallback(async () => {
     try {
@@ -46,14 +51,17 @@ export default function Settings() {
   }, []);
 
   useEffect(() => {
-    if (!config) return;
-    setRamMb(config.ram_mb);
-    if (config.language && config.language !== getLanguage()) {
-      setLanguage(config.language);
+    if (configuredRamMb === undefined) return;
+    setRamMb(configuredRamMb);
+    if (configuredLanguage && configuredLanguage !== getLanguage()) {
+      setLanguage(configuredLanguage);
       setSelectedLang(getLanguage());
     }
-    void loadSettings();
-  }, [config, loadSettings]);
+  }, [configuredRamMb, configuredLanguage]);
+
+  useEffect(() => {
+    if (selectedInstance !== undefined) void loadSettings();
+  }, [selectedInstance, selectedServer, installationDirectory, loadSettings]);
 
   useEffect(() => {
     const handleLanguageChange = () => setSelectedLang(getLanguage());
@@ -100,7 +108,6 @@ export default function Settings() {
       setSettingsData((current) => current ? { ...current, installation_directory: directory } : current);
       setStatus(t('ui.settings.folder.saved'));
       setError('');
-      await loadSettings();
     } catch (reason) {
       setError(String(reason));
     } finally {
@@ -116,7 +123,6 @@ export default function Settings() {
       setSettingsData((current) => current ? { ...current, installation_directory: directory } : current);
       setStatus(t('ui.settings.folder.reset'));
       setError('');
-      await loadSettings();
     } catch (reason) {
       setError(String(reason));
     } finally {

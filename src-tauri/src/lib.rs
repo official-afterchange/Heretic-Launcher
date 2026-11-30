@@ -1,3 +1,4 @@
+mod auth;
 mod commands;
 mod launcher;
 mod storage;
@@ -6,7 +7,7 @@ use std::sync::{Arc, Mutex, atomic::AtomicBool};
 use storage::{config::Config, instance::Instance, paths::AppPaths};
 use tauri::Manager;
 
-use crate::{commands::launch::LaunchState, launcher::manifest::ManifestState};
+use crate::{auth::AuthState, commands::launch::LaunchState, launcher::manifest::ManifestState};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -21,6 +22,10 @@ pub fn run() {
             }
 
             let mut config = Config::load_or_create(&paths.config)?;
+            let session = auth::load_session(&paths).unwrap_or_else(|error| {
+                eprintln!("Session d'authentification illisible : {error}");
+                None
+            });
 
             let instances = Instance::list(&paths.profiles)?;
 
@@ -37,6 +42,7 @@ pub fn run() {
             app.manage(Mutex::new(config));
             app.manage(LaunchState(Arc::new(AtomicBool::new(false))));
             app.manage(ManifestState(Mutex::new(None)));
+            app.manage(AuthState(tokio::sync::Mutex::new(session)));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -55,6 +61,11 @@ pub fn run() {
             launcher::manifest::get_launcher_manifest,
             commands::launch::launch_instance,
             commands::launch::detect_or_install_java,
+            commands::account::get_account,
+            commands::account::login,
+            commands::account::select_profile,
+            commands::account::logout,
+            commands::account::get_account_skin,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

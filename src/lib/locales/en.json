@@ -16,11 +16,12 @@
         "ready": "Minecraft client is ready, starting the game…",
         "started": "Minecraft has started.",
         "running": "RUNNING…",
-        "usernameRequired": "Add and save a 3–16 character username on the Account page before playing.",
+        "loginRequired": "Sign in to your Heretic account on the Account page before playing.",
         "error": "Preparation failed:"
       },
       "searching": "Searching...",
       "news": "News",
+      "newsEmpty": "No news at the moment.",
       "server": "Server",
       "players": "Players",
       "ping": "Ping",
@@ -46,31 +47,41 @@
     },
     "account": {
       "title": "My Account",
-      "description": "Manage your in-game identity",
+      "description": "Sign in with your Heretic account to play",
       "eyebrow": "PLAYER SPACE",
+      "guest": "Guest",
+      "login": {
+        "eyebrow": "SIGN IN",
+        "title": "Heretic account",
+        "description": "Use your Heretic email address or player name and password.",
+        "identifier": "Email or player name",
+        "identifierPlaceholder": "player@example.com",
+        "password": "Password",
+        "submit": "Sign in",
+        "pending": "Signing in…",
+        "register": "Create an account",
+        "forgot": "Forgot password?",
+        "server": "Authentication server: {{url}}"
+      },
       "list": {
         "title": "My Profiles",
         "count": "{{count}} profile(s)",
-        "unnamed": "New profile",
-        "local": "Local account",
         "active": "Active",
-        "add": "Add a profile",
-        "note": "Support for multiple connected accounts is coming soon."
+        "choose": "Choose",
+        "pick": "Pick the profile you want to play with.",
+        "note": "To switch profiles, sign out and sign in again. Profiles are created from the web account page.",
+        "empty": "This account has no profile yet. Create one from the web account page."
       },
       "details": {
-        "eyebrow": "SELECTED PROFILE"
+        "eyebrow": "SELECTED PROFILE",
+        "none": "No profile selected",
+        "uuid": "UUID",
+        "manage": "Manage my account",
+        "logout": "Sign out",
+        "online": "Heretic account"
       },
       "skin": {
         "overview": "Skin Preview"
-      },
-      "user": {
-        "title": "In-game identity",
-        "description": "Choose the username for this profile.",
-        "username": "Username",
-        "placeholder": "e.g. HereticPlayer",
-        "hint": "Up to 16 characters.",
-        "update": "Save username",
-        "saved": "Saved"
       }
     },
     "settings": {

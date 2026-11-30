@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { t } from './lib/i18n';
+import { useApp } from './context/AppContext';
 import './styles.css'
 
 export default function layout() {
   const location = useLocation();
+  const { account } = useApp();
   const [appWindow, setAppWindow] = useState<ReturnType<typeof getCurrentWindow> | null>(null);
   const [isMaximized, setIsMaximized] = useState<boolean>(false);
 
@@ -111,7 +113,7 @@ export default function layout() {
         <header id="bar">
           <div id="player">
             <img src="/assets/img/face.jpg" alt="Player Face" />
-            <h1 id="layout-username">Player</h1>
+            <h1 id="layout-username">{account?.profile?.name ?? t('ui.account.guest')}</h1>
           </div>
 
           <div className="titlebar-drag-region" data-tauri-drag-region />

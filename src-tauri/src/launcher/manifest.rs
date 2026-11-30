@@ -33,6 +33,8 @@ pub struct LauncherManifest {
     pub version: String,
     pub modpack: ModpackManifest,
     #[serde(default)]
+    pub news: serde_json::Value,
+    #[serde(default)]
     pub count: usize,
     #[serde(default)]
     pub mods: Vec<ModManifest>,
@@ -82,6 +84,8 @@ pub struct ServerManifest {
     pub loader: Option<LoaderManifest>,
     #[serde(default)]
     pub java: Option<JavaManifest>,
+    #[serde(default)]
+    pub news: serde_json::Value,
     #[serde(default)]
     pub mods: Vec<ModManifest>,
 }
@@ -414,6 +418,7 @@ fn apply_manifest_instance(
     let loader_version = loader.version.clone();
     let server_address = pack.server_address(server);
     let current = Instance::load(&paths.profiles, &id);
+    let instance_exists = current.is_ok();
     let mut instance = match current {
         Ok(instance) => instance,
         Err(_) => Instance {
@@ -442,7 +447,7 @@ fn apply_manifest_instance(
         instance.installed = false;
     }
 
-    if Instance::load(&paths.profiles, &id).is_ok() {
+    if instance_exists {
         instance.save(&paths.profiles)?;
     } else {
         Instance::create(&paths.profiles, instance)?;
@@ -548,7 +553,8 @@ mod tests {
             "modpack":{"id":"heretic","name":"Heretic","version":"1.0.0","servers":[
                 {"id":"main","name":"Principal","address":"play.example.net","port":25565,
                  "minecraft":{"version":"26.2"},"loader":{"type":"fabric","version":"0.20.1"},
-                 "java":{"version":25,"minimum_version":21},"mods":[]},
+                 "java":{"version":25,"minimum_version":21},
+                 "news":[{"id":"2026-11-23-test","title":"Test","date":"2026-11-23","body":"Ceci est une news de test"}],"mods":[]},
                 {"id":"latest","name":"Latest","address":null,"port":null,
                  "minecraft":{"version":"26.3"},"loader":{"type":"vanilla","version":null},
                  "java":{"version":25,"minimum_version":21},"mods":[]}
@@ -558,6 +564,9 @@ mod tests {
         validate_manifest(&manifest).unwrap();
 
         let latest = manifest.modpack.find_server(Some("latest")).unwrap();
+        let main = manifest.modpack.find_server(Some("main")).unwrap();
+        assert_eq!(main.news[0]["title"], "Test");
+        assert_eq!(main.news[0]["body"], "Ceci est une news de test");
         assert_eq!(
             manifest
                 .modpack

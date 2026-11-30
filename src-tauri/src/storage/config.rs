@@ -12,7 +12,6 @@ pub struct Config {
     pub java_path: Option<String>,
     pub close_on_launch: bool,
     pub selected_instance: Option<String>,
-    pub player_username: String,
     #[serde(default)]
     pub installation_dir: Option<String>,
     #[serde(default)]
@@ -27,7 +26,6 @@ impl Default for Config {
             java_path: None,
             close_on_launch: false,
             selected_instance: None,
-            player_username: String::new(),
             installation_dir: None,
             selected_server_id: None,
         }

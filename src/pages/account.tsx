@@ -1,129 +1,197 @@
-import { useEffect, useRef, useState } from 'react';
-import { useApp } from '../context/AppContext';
+import { FormEvent, useEffect, useState } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+import { openUrl } from '@tauri-apps/plugin-opener';
+import { useApp, type Account as AccountInfo } from '../context/AppContext';
 import { t } from '../lib/i18n';
-import SkinViewer from '../components/skinviewer';
+import SkinViewer, { type SkinSource } from '../components/skinviewer';
 import './account.css';
 
-type AccountProfile = {
-  id: string;
-  username: string;
+type AccountSkin = {
+  data_url: string;
+  slim: boolean;
 };
 
-function loadAccounts(): AccountProfile[] {
-  if (typeof window === 'undefined') return [{ id: 'local-account', username: '' }];
-
-  try {
-    const stored: unknown = JSON.parse(localStorage.getItem('heretic_accounts') ?? 'null');
-    if (Array.isArray(stored)) {
-      const profiles = stored.filter((profile): profile is AccountProfile =>
-        typeof profile === 'object' && profile !== null &&
-        'id' in profile && typeof profile.id === 'string' &&
-        'username' in profile && typeof profile.username === 'string',
-      );
-      if (profiles.length > 0) return profiles;
-    }
-  } catch {
-    // Ignore invalid local data and start with an empty local profile.
-  }
-
-  return [{ id: 'local-account', username: '' }];
+function openAccountPage(serverUrl: string) {
+  void openUrl(`${serverUrl}/account`).catch((error: unknown) => {
+    console.error('Impossible d’ouvrir l’espace compte :', error);
+  });
 }
 
-export default function Account() {
-  const { config, updateConfig } = useApp();
-  const [accounts, setAccounts] = useState<AccountProfile[]>(loadAccounts);
-  const [activeAccountId, setActiveAccountId] = useState(() => {
-    const storedId = typeof window === 'undefined' ? null : localStorage.getItem('heretic_active_account');
-    return accounts.find((account) => account.id === storedId)?.id ?? accounts[0].id;
-  });
-  const [saved, setSaved] = useState(false);
-  const usernameInitialized = useRef(false);
-  const activeAccount = accounts.find((account) => account.id === activeAccountId) ?? accounts[0];
+function LoginForm({ serverUrl, onLoggedIn }: { serverUrl: string; onLoggedIn: (account: AccountInfo) => void }) {
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!config || usernameInitialized.current) return;
-    usernameInitialized.current = true;
-
-    const savedUsername = config.player_username.trim();
-    if (savedUsername) {
-      setAccounts((current) => current.map((account) =>
-        account.id === activeAccountId ? { ...account, username: savedUsername } : account,
-      ));
-    } else if (activeAccount.username.trim()) {
-      // Migre le pseudo déjà enregistré localement vers le fichier de configuration AppData.
-      void updateConfig({ player_username: activeAccount.username.trim() }).catch((error: unknown) => {
-        console.error('Impossible de migrer le pseudo du joueur :', error);
-      });
-    }
-  }, [activeAccount.username, activeAccountId, config, updateConfig]);
-
-  const updateUsername = (username: string) => {
-    setSaved(false);
-    setAccounts((current) => current.map((account) =>
-      account.id === activeAccount.id ? { ...account, username } : account,
-    ));
-  };
-
-  const addAccount = () => {
-    const account = { id: `local-account-${Date.now()}`, username: '' };
-    setAccounts((current) => [...current, account]);
-    setActiveAccountId(account.id);
-    setSaved(false);
-  };
-
-  const saveAccounts = async () => {
-    const username = activeAccount.username.trim();
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    setError(null);
     try {
-      await updateConfig({ player_username: username });
-    } catch (error) {
-      console.error('Impossible d’enregistrer le pseudo du joueur :', error);
-      return;
+      const account = await invoke<AccountInfo>('login', { login: identifier.trim(), password });
+      setPassword('');
+      onLoggedIn(account);
+    } catch (loginError) {
+      setError(String(loginError));
+    } finally {
+      setPending(false);
     }
-    localStorage.setItem('heretic_accounts', JSON.stringify(accounts));
-    localStorage.setItem('heretic_active_account', activeAccountId);
-    setSaved(true);
   };
 
   return (
-    <div id="account">
-      <header className="account-header">
+    <section className="account-details account-login" aria-labelledby="account-login-title">
+      <div className="account-details-heading">
         <div>
-          <span className="account-eyebrow">{t('ui.account.eyebrow')}</span>
-          <h1>{t('ui.account.title')}</h1>
-          <p>{t('ui.account.description')}</p>
+          <span className="account-eyebrow">{t('ui.account.login.eyebrow')}</span>
+          <h2 id="account-login-title">{t('ui.account.login.title')}</h2>
         </div>
-      </header>
+      </div>
+
+      <form className="account-form" onSubmit={submit}>
+        <div className="form-intro">
+          <p>{t('ui.account.login.description')}</p>
+        </div>
+        <div className="form-group">
+          <label htmlFor="login-identifier">{t('ui.account.login.identifier')}</label>
+          <input
+            className="account-input"
+            id="login-identifier"
+            type="text"
+            autoComplete="username"
+            placeholder={t('ui.account.login.identifierPlaceholder')}
+            value={identifier}
+            onChange={(event) => setIdentifier(event.target.value)}
+            required
+          />
+        </div>
+        <div className="form-group">
+          <label htmlFor="login-password">{t('ui.account.login.password')}</label>
+          <input
+            className="account-input"
+            id="login-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+          />
+        </div>
+        {error && <p className="account-error" role="alert">{error}</p>}
+        <div className="account-save-row">
+          <div className="account-links">
+            <button type="button" className="link-button" onClick={() => openAccountPage(serverUrl)}>
+              {t('ui.account.login.register')}
+            </button>
+            <button type="button" className="link-button" onClick={() => openAccountPage(serverUrl)}>
+              {t('ui.account.login.forgot')}
+            </button>
+          </div>
+          <button className="action-button" type="submit" disabled={pending}>
+            {t(pending ? 'ui.account.login.pending' : 'ui.account.login.submit')}
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+        <span className="input-hint">{t('ui.account.login.server', { url: serverUrl })}</span>
+      </form>
+    </section>
+  );
+}
+
+export default function Account() {
+  const { account, setAccount } = useApp();
+  const [skin, setSkin] = useState<SkinSource | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const profileId = account?.profile?.id ?? null;
+
+  useEffect(() => {
+    setSkin(null);
+    if (!profileId) return;
+    let cancelled = false;
+    invoke<AccountSkin | null>('get_account_skin')
+      .then((result) => {
+        if (!cancelled && result) setSkin({ src: result.data_url, slim: result.slim });
+      })
+      .catch((skinError: unknown) => console.error('Impossible de récupérer le skin :', skinError));
+    return () => {
+      cancelled = true;
+    };
+  }, [profileId]);
+
+  const run = async (command: string, args?: Record<string, unknown>) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setAccount(await invoke<AccountInfo>(command, args));
+    } catch (commandError) {
+      setError(String(commandError));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const header = (
+    <header className="account-header">
+      <div>
+        <span className="account-eyebrow">{t('ui.account.eyebrow')}</span>
+        <h1>{t('ui.account.title')}</h1>
+        <p>{t('ui.account.description')}</p>
+      </div>
+    </header>
+  );
+
+  if (!account) return <div id="account">{header}</div>;
+
+  if (!account.logged_in) {
+    return (
+      <div id="account">
+        {header}
+        <div className="account-layout account-layout--single">
+          <LoginForm serverUrl={account.server_url} onLoggedIn={(next) => { setError(null); setAccount(next); }} />
+        </div>
+      </div>
+    );
+  }
+
+  const active = account.profile;
+  const needsChoice = !active && account.profiles.length > 0;
+
+  return (
+    <div id="account">
+      {header}
 
       <div className="account-layout">
         <aside className="account-list-panel">
           <div className="account-list-heading">
             <div>
               <h2>{t('ui.account.list.title')}</h2>
-              <p>{t('ui.account.list.count', { count: accounts.length })}</p>
+              <p>{t('ui.account.list.count', { count: account.profiles.length })}</p>
             </div>
-            <span className="account-count">{accounts.length}</span>
+            <span className="account-count">{account.profiles.length}</span>
           </div>
 
-          <div className="account-list">
-            {accounts.map((account) => {
-              const isActive = account.id === activeAccountId;
-              const displayName = account.username.trim() || t('ui.account.list.unnamed');
+          {needsChoice && <p className="account-list-note account-list-note--top">{t('ui.account.list.pick')}</p>}
 
+          <div className="account-list">
+            {account.profiles.map((profile) => {
+              const isActive = profile.id === active?.id;
               return (
                 <button
                   className={`account-item${isActive ? ' is-active' : ''}`}
-                  key={account.id}
-                  onClick={() => {
-                    setActiveAccountId(account.id);
-                    setSaved(false);
-                  }}
+                  key={profile.id}
+                  onClick={() => { if (!isActive) void run('select_profile', { profileId: profile.id }); }}
+                  disabled={busy || (!!active && !isActive)}
                   type="button"
                   aria-pressed={isActive}
                 >
-                  <span className="account-avatar">{account.username.trim().charAt(0).toUpperCase() || '✦'}</span>
+                  <span className="account-avatar">{profile.name.charAt(0).toUpperCase()}</span>
                   <span className="account-item-copy">
-                    <span className="account-item-name">{displayName}</span>
-                    <span className="account-item-type">{t('ui.account.list.local')}</span>
+                    <span className="account-item-name">{profile.name}</span>
+                    <span className="account-item-type">
+                      {isActive ? t('ui.account.details.online') : needsChoice ? t('ui.account.list.choose') : ''}
+                    </span>
                   </span>
                   {isActive && <span className="account-active-dot" aria-label={t('ui.account.list.active')} />}
                 </button>
@@ -131,49 +199,40 @@ export default function Account() {
             })}
           </div>
 
-          <button className="add-account-button" onClick={addAccount} type="button">
-            <span aria-hidden="true">+</span>
-            {t('ui.account.list.add')}
-          </button>
-          <p className="account-list-note">{t('ui.account.list.note')}</p>
+          <p className="account-list-note">
+            {account.profiles.length === 0 ? t('ui.account.list.empty') : t('ui.account.list.note')}
+          </p>
         </aside>
 
         <section className="account-details" aria-labelledby="account-details-title">
           <div className="account-details-heading">
             <div>
               <span className="account-eyebrow">{t('ui.account.details.eyebrow')}</span>
-              <h2 id="account-details-title">{activeAccount.username.trim() || t('ui.account.list.unnamed')}</h2>
+              <h2 id="account-details-title">{active?.name ?? t('ui.account.details.none')}</h2>
             </div>
-            <span className="active-account-badge"><span />{t('ui.account.list.active')}</span>
+            {active && <span className="active-account-badge"><span />{t('ui.account.list.active')}</span>}
           </div>
 
           <div className="account-profile-content">
             <div className="skin-preview">
-              <SkinViewer />
+              <SkinViewer skin={skin} />
               <p>{t('ui.account.skin.overview')}</p>
             </div>
 
             <div className="account-form">
-              <div className="form-intro">
-                <h3>{t('ui.account.user.title')}</h3>
-                <p>{t('ui.account.user.description')}</p>
-              </div>
-              <div className="form-group">
-                <label htmlFor="username-input">{t('ui.account.user.username')}</label>
-                <input
-                  type="text"
-                  id="username-input"
-                  placeholder={t('ui.account.user.placeholder')}
-                  value={activeAccount.username}
-                  maxLength={16}
-                  onChange={(event) => updateUsername(event.target.value)}
-                />
-                <span className="input-hint">{t('ui.account.user.hint')}</span>
-              </div>
+              {active && (
+                <div className="form-group">
+                  <label>{t('ui.account.details.uuid')}</label>
+                  <code className="account-uuid">{active.id}</code>
+                </div>
+              )}
+              {error && <p className="account-error" role="alert">{error}</p>}
               <div className="account-save-row">
-                <span className="local-account-label">{t('ui.account.list.local')}</span>
-                <button id="save-username" className="action-button" onClick={saveAccounts} type="button">
-                  {t(saved ? 'ui.account.user.saved' : 'ui.account.user.update')}
+                <button type="button" className="link-button" onClick={() => openAccountPage(account.server_url)}>
+                  {t('ui.account.details.manage')}
+                </button>
+                <button className="action-button" onClick={() => void run('logout')} disabled={busy} type="button">
+                  {t('ui.account.details.logout')}
                   <span aria-hidden="true">→</span>
                 </button>
               </div>
