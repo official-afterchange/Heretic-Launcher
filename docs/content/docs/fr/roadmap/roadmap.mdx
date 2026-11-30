@@ -134,20 +134,17 @@ Les temps sont exprimés en **heures**, sur une base d'environ **7 h par journé
 | 24 | **CI/CD** | CI GitHub Actions : tests + build matriciel 4 plateformes | 🔴 Haute | 18/11 | 18/11 | 4 h | 4 h | = | <Badge text="Terminé" variant="success" /> |
 | 25 | **Fix** | Casse de l'import `home.css` (build Linux) | 🔴 Haute | 18/11 | 18/11 | 0,5 h | 0,5 h | = | <Badge text="Terminé" variant="success" /> |
 | 26 | **Docs** | Page Cas d'utilisation + README stockage local | 🟢 Basse | 18/11 | 18/11 | 2 h | 2,5 h | +0,5 h | <Badge text="Terminé" variant="success" /> |
-| 27 | **UI** | News du serveur dans le manifest et sur l'accueil | 🟡 Moyenne | 23/11 | 23/11 | 4 h | 5 h | +1 h | <Badge text="À commiter" variant="caution" /> |
-| 28 | **UI** | Chargement des pages à la demande (`React.lazy`) | 🟢 Basse | 23/11 | 23/11 | 1 h | 1 h | = | <Badge text="À commiter" variant="caution" /> |
-| 29 | **Auth** | Client Yggdrasil (Heretic IDP) | 🔴 Haute | 24/11 | 24/11 | 5 h | 4 h | -1 h | <Badge text="À commiter" variant="caution" /> |
-| 30 | **Auth** | Session persistée + commandes compte (login, profil, logout) | 🔴 Haute | 24/11 | 24/11 | 3 h | 3 h | = | <Badge text="À commiter" variant="caution" /> |
-| 31 | **Auth** | Téléchargement vérifié d'authlib-injector | 🔴 Haute | 25/11 | 25/11 | 3 h | 3 h | = | <Badge text="À commiter" variant="caution" /> |
-| 32 | **Auth** | Lancement authentifié (validation/refresh du jeton, javaagent) | 🔴 Haute | 25/11 | 25/11 | 4 h | 4 h | = | <Badge text="À commiter" variant="caution" /> |
-| 33 | **UI** | Page Compte : connexion, profils, déconnexion | 🔴 Haute | 30/11 | 30/11 | 5 h | 4 h | -1 h | <Badge text="À commiter" variant="caution" /> |
-| 34 | **UI** | Vraie skin du joueur dans le visualiseur 3D | 🟡 Moyenne | 30/11 | 30/11 | 2 h | 2 h | = | <Badge text="À commiter" variant="caution" /> |
-| 35 | **Docs** | Rattrapage du journal, roadmap, architecture, build | 🟡 Moyenne | 30/11 | 30/11 | 2 h | 1,5 h | -0,5 h | <Badge text="À commiter" variant="caution" /> |
-| | | **Total** | | 26/10 | 30/11 | **115,5 h** | **106,5 h** | **-9 h** | |
-
-:::note
-Les tâches marquées **À commiter** (à partir du 23/11) sont terminées dans le code mais pas encore commitées.
-:::
+| 27 | **UI** | News du serveur dans le manifest et sur l'accueil | 🟡 Moyenne | 23/11 | 23/11 | 4 h | 5 h | +1 h | <Badge text="Terminé" variant="success" /> |
+| 28 | **UI** | Chargement des pages à la demande (`React.lazy`) | 🟢 Basse | 23/11 | 23/11 | 1 h | 1 h | = | <Badge text="Terminé" variant="success" /> |
+| 29 | **Auth** | Client Yggdrasil (Heretic IDP) | 🔴 Haute | 24/11 | 24/11 | 5 h | 4 h | -1 h | <Badge text="Terminé" variant="success" /> |
+| 30 | **Auth** | Session persistée + commandes compte (login, profil, logout) | 🔴 Haute | 24/11 | 24/11 | 3 h | 3 h | = | <Badge text="Terminé" variant="success" /> |
+| 31 | **Auth** | Téléchargement vérifié d'authlib-injector | 🔴 Haute | 25/11 | 25/11 | 3 h | 3 h | = | <Badge text="Terminé" variant="success" /> |
+| 32 | **Auth** | Lancement authentifié (validation/refresh du jeton, javaagent) | 🔴 Haute | 25/11 | 25/11 | 4 h | 4 h | = | <Badge text="Terminé" variant="success" /> |
+| 33 | **UI** | Page Compte : connexion, profils, déconnexion | 🔴 Haute | 30/11 | 30/11 | 5 h | 4 h | -1 h | <Badge text="Terminé" variant="success" /> |
+| 34 | **UI** | Vraie skin du joueur dans le visualiseur 3D | 🟡 Moyenne | 30/11 | 30/11 | 2 h | 2 h | = | <Badge text="Terminé" variant="success" /> |
+| 35 | **Docs** | Rattrapage du journal, roadmap, architecture, build | 🟡 Moyenne | 30/11 | 30/11 | 2 h | 1,5 h | -0,5 h | <Badge text="Terminé" variant="success" /> |
+| 36 | **Git** | Commit et push du travail en cours (auth, news, doc) | 🔴 Haute | 30/11 | 30/11 | 1 h | 0,5 h | -0,5 h | <Badge text="Terminé" variant="success" /> |
+| | | **Total** | | 26/10 | 30/11 | **116,5 h** | **107 h** | **-9,5 h** | |
 
 ### Tâches à venir
 
@@ -155,7 +152,6 @@ Les dates sont **prévisionnelles** et suivent le rythme lundi / mardi / mercred
 
 | # | Composant | Tâche | Priorité | Début prévu | Fin prévue | Estimation | Statut |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| 36 | **Git** | Commiter le travail en cours (news, auth, page Compte) | 🔴 Haute | 01/12 | 01/12 | 1 h | <Badge text="À faire" variant="default" /> |
 | 37 | **Docs** | Mettre à jour les Cas d'utilisation (compte Heretic) | 🟡 Moyenne | 01/12 | 01/12 | 2 h | <Badge text="À faire" variant="default" /> |
 | 38 | **CI/CD** | Publication auto dans les Releases GitHub sur tag `vX.Y.Z` | 🔴 Haute | 01/12 | 01/12 | 4 h | <Badge text="À faire" variant="default" /> |
 | 39 | **Engine** | Installation auto de Java sous Linux et macOS | 🔴 Haute | 02/12 | 02/12 | 6 h | <Badge text="À faire" variant="default" /> |
@@ -167,15 +163,15 @@ Les dates sont **prévisionnelles** et suivent le rythme lundi / mardi / mercred
 | 45 | **Release** | Mise à jour automatique du launcher (signature vérifiée) | 🟡 Moyenne | 14/12 | 15/12 | 12 h | <Badge text="À faire" variant="default" /> |
 | 46 | **Release** | Signature des exécutables (Windows, macOS) | 🟡 Moyenne | 16/12 | 16/12 | 5 h | <Badge text="À faire" variant="default" /> |
 | 47 | **Release** | Optimisation de la taille du binaire (LTO, strip) | 🟢 Basse | 16/12 | 16/12 | 2 h | <Badge text="À faire" variant="default" /> |
-| | | **Total** | | 01/12 | 16/12 | **57 h** | |
+| | | **Total** | | 01/12 | 16/12 | **56 h** | |
 
 ### Bilan
 
 | Indicateur | Valeur |
 | :--- | :---: |
-| Tâches réalisées | 35 |
-| Tâches à venir | 12 |
-| Temps estimé (réalisé) | 115,5 h |
-| Temps réellement passé | 106,5 h (≈ 15,2 jours) |
-| Rapport estimation / réel | 108 % |
-| Reste à faire (estimé) | 57 h (≈ 8,1 jours) |
+| Tâches réalisées | 36 |
+| Tâches à venir | 11 |
+| Temps estimé (réalisé) | 116,5 h |
+| Temps réellement passé | 107 h (≈ 15,3 jours) |
+| Rapport estimation / réel | 109 % |
+| Reste à faire (estimé) | 56 h (≈ 8,0 jours) |
