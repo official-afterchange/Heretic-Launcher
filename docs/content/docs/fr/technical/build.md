@@ -39,7 +39,29 @@ L'exécutable seul se trouve dans `src-tauri/target/release/`.
 
 ## Un build par système
 
-Tauri ne fait pas de compilation croisée fiable entre systèmes : pour obtenir l'exécutable Windows, il faut compiler sous Windows, et ainsi de suite pour macOS et Linux. Pour produire les trois, le plus pratique est une GitHub Action qui lance le build sur trois machines, avec `tauri-apps/tauri-action`.
+Tauri ne fait pas de compilation croisée fiable entre systèmes : pour obtenir l'exécutable Windows, il faut compiler sous Windows, et ainsi de suite pour macOS et Linux. C'est pour ça que les builds tournent en CI, sur une machine par système.
+
+## Intégration continue (GitHub Actions)
+
+Le workflow `.github/workflows/ci.yml` tourne à chaque push et Pull Request vers `main` (et peut être lancé à la main) :
+
+1. **Tests et vérifications** sous Ubuntu : `cargo fmt --check`, `cargo test --locked`, `npm run lint`, `npm run build` et `npm run docs:build`.
+2. **Build des installeurs**, uniquement si le premier job passe :
+
+| Plateforme | Runner | Cible Rust | Bundles |
+| --- | --- | --- | --- |
+| Windows x64 | `windows-latest` | `x86_64-pc-windows-msvc` | `msi`, `nsis` |
+| Linux x64 | `ubuntu-24.04` | `x86_64-unknown-linux-gnu` | `deb` |
+| macOS Intel | `macos-15-intel` | `x86_64-apple-darwin` | `dmg` |
+| macOS Apple Silicon | `macos-15` | `aarch64-apple-darwin` | `dmg` |
+
+Les installeurs sont publiés comme artefacts du workflow (`heretic-launcher-<cible>`, conservés 14 jours). La publication dans les *Releases* GitHub n'est pas encore automatisée.
+
+Pour reproduire un build de la CI en local :
+
+```bash
+npm run tauri -- build --target x86_64-pc-windows-msvc --bundles msi,nsis
+```
 
 ## Builds de développement
 

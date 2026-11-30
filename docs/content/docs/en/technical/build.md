@@ -39,7 +39,29 @@ The standalone executable is located in `src-tauri/target/release/`.
 
 ## One build per system
 
-Tauri does not reliably support cross-compilation between systems: to get the Windows executable, you have to build on Windows, and likewise for macOS and Linux. To produce all three, the most practical option is a GitHub Action that runs the build on three machines, using `tauri-apps/tauri-action`.
+Tauri does not reliably support cross-compilation between systems: to get the Windows executable, you have to build on Windows, and likewise for macOS and Linux. That is why the builds run in CI, on one machine per system.
+
+## Continuous integration (GitHub Actions)
+
+The `.github/workflows/ci.yml` workflow runs on every push and Pull Request to `main` (and can be started by hand):
+
+1. **Tests and checks** on Ubuntu: `cargo fmt --check`, `cargo test --locked`, `npm run lint`, `npm run build`, and `npm run docs:build`.
+2. **Installer builds**, only if the first job passes:
+
+| Platform | Runner | Rust target | Bundles |
+| --- | --- | --- | --- |
+| Windows x64 | `windows-latest` | `x86_64-pc-windows-msvc` | `msi`, `nsis` |
+| Linux x64 | `ubuntu-24.04` | `x86_64-unknown-linux-gnu` | `deb` |
+| macOS Intel | `macos-15-intel` | `x86_64-apple-darwin` | `dmg` |
+| macOS Apple Silicon | `macos-15` | `aarch64-apple-darwin` | `dmg` |
+
+The installers are uploaded as workflow artifacts (`heretic-launcher-<target>`, kept for 14 days). Publishing to GitHub *Releases* is not automated yet.
+
+To reproduce a CI build locally:
+
+```bash
+npm run tauri -- build --target x86_64-pc-windows-msvc --bundles msi,nsis
+```
 
 ## Development builds
 

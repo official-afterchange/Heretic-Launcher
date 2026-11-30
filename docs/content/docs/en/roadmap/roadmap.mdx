@@ -23,7 +23,7 @@ Lifecycle documentation and roadmap for the **Heretic Launcher** project (Deskto
   <Card title="CI/CD Pipeline & Artifacts" icon="setting">
     <Badge text="Matrix Build Pipeline" variant="tip" />
     <br />
-    Native compilation and automated installer generation (Windows `.exe`, Linux `.AppImage` / `.deb`).
+    Native compilation and automated installer generation (Windows `.msi` / `.exe`, Linux `.deb`, macOS `.dmg` Intel & Apple Silicon).
   </Card>
 </CardGrid>
 
@@ -33,42 +33,43 @@ Lifecycle documentation and roadmap for the **Heretic Launcher** project (Deskto
 
 <Tabs>
   <TabItem label="Sprint 1 — Base Arch & CI Tooling">
-    <Badge text="In Progress" variant="note" />
+    <Badge text="Completed" variant="success" />
 
     ### Infrastructure & DevEnv
-    - [x] Tauri v2 project initialization with Svelte frontend & Rust backend
-    - [x] Linters & formatters configuration (`clippy` / `cargo fmt` for Rust, `ESLint` / `Prettier` for Svelte)
-    - [ ] Initial CI pipeline: Automated validation on every Push / Merge Request (linting, build dry-run, dependency check)
+    - [x] Tauri v2 project initialization with React + TypeScript frontend & Rust backend
+    - [x] Linters & formatters configuration (`clippy` / `cargo fmt` for Rust, `ESLint` for React)
+    - [x] Initial CI pipeline: Automated validation on every Push / Pull Request (`cargo fmt`, `cargo test`, ESLint, frontend & docs build)
 
     ### Core Offline & UI
-    - [x] Svelte interface for local username and skin management
-    - [x] Secure local storage for launcher configurations and offline profiles (JSON / local SQLite)
-    - [ ] Detection and validation of locally installed Java Runtimes (Java 8, 17, 21+)
+    - [x] React interface for local username and skin management (3D skin viewer)
+    - [x] Local storage for launcher configuration and offline profiles (JSON in AppData, with safe migrations)
+    - [x] Detection and validation of the installed Java Runtime (minimum version from the manifest, Temurin auto-install on Windows x64)
 
   </TabItem>
 
   <TabItem label="Sprint 2 — Game Engine & Build Automation">
-    <Badge text="Upcoming" variant="default" />
+    <Badge text="In Progress" variant="note" />
 
     ### Local Download & Extraction
-    - [ ] Mojang assets and libraries downloader in Rust (async with `tokio` + SHA1 verification)
-    - [ ] Dynamic Java *Classpath* assembly and Minecraft process execution command generation
-    - [ ] Real-time game stdout/stderr log capturing for integrated console display
+    - [x] Mojang assets and libraries downloader in Rust (async with `tokio` + SHA1 verification)
+    - [x] Dynamic Java *Classpath* assembly and Minecraft process execution command generation
+    - [ ] Real-time game stdout/stderr log capturing for integrated console display (logs are written to per-server files; the in-app console is still to do)
 
     ### Release Automation (CI/CD)
-    - [ ] Matrix compilation pipeline (Windows & Linux cross-compilation via GitHub Actions / GitLab CI)
+    - [x] Matrix compilation pipeline via GitHub Actions (Windows x64, Linux x64, macOS Intel & Apple Silicon)
     - [ ] Executable signing and automated installation bundle packaging
     - [ ] Automatic package publishing to Git repository *Releases*
 
   </TabItem>
 
   <TabItem label="Sprint 3 — Modding, Profiles & Polish">
-    <Badge text="Upcoming" variant="default" />
+    <Badge text="In Progress" variant="note" />
 
     ### Isolation & Modding
-    - [ ] Multi-instance manager (isolated `.minecraft` folders per version)
-    - [ ] Automatic installation support for Fabric / Forge bootstrappers
-    - [ ] Advanced settings UI (RAM allocation, custom JVM arguments, resolution)
+    - [x] Manifest-driven multi-server support (isolated game folder per server, shared Minecraft cache)
+    - [x] Modpack mod sync (size + SHA-1/256/512 checks, removal of outdated managed mods)
+    - [x] Automatic installation of the Fabric bootstrapper (Forge not planned yet)
+    - [ ] Advanced settings UI: RAM, installation folder, Java and local mods ✅ — custom JVM arguments and resolution still to do
 
     ### Stability & Local Telemetry
     - [ ] Clean process crash management with automated local crash log saving
@@ -84,10 +85,10 @@ Lifecycle documentation and roadmap for the **Heretic Launcher** project (Deskto
 <Steps>
 
 1. **Plan & Code**  
-   Modular development (Rust for performance/system, Svelte for UI). Pre-commit hooks enforcement (`cargo fmt`, `prettier`, `clippy`).
+   Modular development (Rust for performance/system, React + TypeScript for UI). Pre-commit hooks enforcement (`cargo fmt`, `prettier`, `clippy`).
 
 2. **Build & Test (CI Pipeline)**  
-   On every push to `main` or MR creation: automated execution of Rust unit tests, TypeScript/Svelte type validation, and Tauri compilation check.
+   On every push to `main` or MR creation: automated execution of Rust unit tests, ESLint checks, and Tauri compilation check.
 
 3. **Release & Package (CD Pipeline)**  
    Automatic creation of installation artifacts whenever a version tag (e.g., `v0.1.0`) is pushed.
@@ -101,13 +102,80 @@ Lifecycle documentation and roadmap for the **Heretic Launcher** project (Deskto
 
 ## Task Tracking & Automation
 
-| Component | Task / Feature | Priority | Tech / Tool | Status |
-| :--- | :--- | :---: | :---: | :---: |
-| **UI** | Offline Profile Form (Username/Skin) | 🔴 High | Svelte / Tailwind | <Badge text="Completed" variant="success" /> |
-| **Launcher** | Tauri IPC & Local Config Storage | 🔴 High | Rust / Tauri IPC | <Badge text="In Progress" variant="note" /> |
-| **CI/CD** | Linting Pipeline + Build Validation | 🔴 High | GitHub Actions / GitLab CI | <Badge text="In Progress" variant="note" /> |
-| **Engine** | Multithreaded Downloader (Assets/Libs) | 🔴 High | Rust (`tokio` / `reqwest`) | <Badge text="To Do" variant="caution" /> |
-| **Engine** | Process Builder (Launch Minecraft) | 🔴 High | Rust (`std::process::Command`) | <Badge text="To Do" variant="caution" /> |
-| **CI/CD** | Multi-Platform Release Pipeline | 🔴 High | Tauri CLI Matrix | <Badge text="To Do" variant="caution" /> |
-| **Modding** | Fabric Installer / Instance Isolation | 🟡 Medium | Rust | <Badge text="To Do" variant="caution" /> |
-| **UX** | Integrated Game Log Console | 🟢 Low | Svelte / Tauri Events | <Badge text="Pending" variant="default" /> |
+Times are in **hours**, based on roughly **7 h per working day** (the project moves forward on Mondays, Tuesdays, and Wednesdays). Dates and time spent are reconstructed from the [journal](/Heretic-Launcher/en/blog/) and the Git history. A positive gap means the task took longer than planned.
+
+### Completed tasks
+
+| # | Component | Task | Priority | Start | End | Estimate | Time spent | Gap | Status |
+| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 1 | **Setup** | Tauri v2 init (React + TS / Rust) and README | 🔴 High | 10/26 | 10/26 | 3 h | 2 h | -1 h | <Badge text="Completed" variant="success" /> |
+| 2 | **UI** | First pages (Home, Account, Info, Settings), styles and i18n | 🔴 High | 10/26 | 10/26 | 6 h | 5 h | -1 h | <Badge text="Completed" variant="success" /> |
+| 3 | **Docs** | Starlight setup (FR/EN, landing page) | 🟡 Medium | 10/27 | 10/27 | 4 h | 3 h | -1 h | <Badge text="Completed" variant="success" /> |
+| 4 | **Docs** | Technical pages (installation, architecture, frontend, build, contributing) | 🟡 Medium | 10/27 | 10/27 | 2 h | 2 h | = | <Badge text="Completed" variant="success" /> |
+| 5 | **CI/CD** | Docs deployment to GitHub Pages (+ path fixes) | 🟡 Medium | 10/27 | 10/27 | 1 h | 2 h | +1 h | <Badge text="Completed" variant="success" /> |
+| 6 | **Docs** | Mojang, Adoptium and Fabric API documentation | 🔴 High | 11/02 | 11/02 | 6 h | 7 h | +1 h | <Badge text="Completed" variant="success" /> |
+| 7 | **DevOps** | DevOps methodology and sprint roadmap | 🟡 Medium | 11/03 | 11/03 | 2 h | 1 h | -1 h | <Badge text="Completed" variant="success" /> |
+| 8 | **Engine** | Mojang libraries and assets download (OS rules, SHA-1) | 🔴 High | 11/03 | 11/03 | 5 h | 2.5 h | -2.5 h | <Badge text="Completed" variant="success" /> |
+| 9 | **Modding** | Fabric bootstrapper and libraries | 🔴 High | 11/03 | 11/03 | 3 h | 1.5 h | -1.5 h | <Badge text="Completed" variant="success" /> |
+| 10 | **Engine** | Launch engine (arguments, Java process, log files) | 🔴 High | 11/03 | 11/03 | 4 h | 2 h | -2 h | <Badge text="Completed" variant="success" /> |
+| 11 | **Engine** | Java auto-install v1 (Adoptium, Windows x64) | 🔴 High | 11/03 | 11/03 | 2 h | 0.5 h | -1.5 h | <Badge text="Completed" variant="success" /> |
+| 12 | **UI** | Account page with 3D skin, server status, ESLint, FR/EN i18n | 🟡 Medium | 11/03 | 11/03 | 2 h | 1.5 h | -0.5 h | <Badge text="Completed" variant="success" /> |
+| 13 | **API** | Mod sync API (server side) | 🔴 High | 11/04 | 11/04 | 6 h | 7 h | +1 h | <Badge text="Completed" variant="success" /> |
+| 14 | **Engine** | Manifest format and per-server overrides | 🔴 High | 11/09 | 11/09 | 4 h | 5 h | +1 h | <Badge text="Completed" variant="success" /> |
+| 15 | **Engine** | Instance created/updated from the manifest | 🟡 Medium | 11/09 | 11/09 | 2 h | 2 h | = | <Badge text="Completed" variant="success" /> |
+| 16 | **Security** | Manifest validation (hashes, path traversal) and offline cache | 🔴 High | 11/10 | 11/10 | 3 h | 3 h | = | <Badge text="Completed" variant="success" /> |
+| 17 | **Modding** | Verified mod sync (size, SHA, atomic writes) | 🔴 High | 11/10 | 11/10 | 5 h | 4 h | -1 h | <Badge text="Completed" variant="success" /> |
+| 18 | **Engine** | Manifest-driven Java + detection command | 🔴 High | 11/11 | 11/11 | 4 h | 4 h | = | <Badge text="Completed" variant="success" /> |
+| 19 | **Engine** | Direct server connection (Quick Play, IPv6) | 🟡 Medium | 11/11 | 11/11 | 2 h | 3 h | +1 h | <Badge text="Completed" variant="success" /> |
+| 20 | **Storage** | New AppData layout (folder per server, shared cache) | 🔴 High | 11/16 | 11/16 | 3 h | 3 h | = | <Badge text="Completed" variant="success" /> |
+| 21 | **Storage** | Safe migrations of older installs + tests | 🔴 High | 11/16 | 11/16 | 3 h | 4 h | +1 h | <Badge text="Completed" variant="success" /> |
+| 22 | **UI** | Server selection on the home page | 🔴 High | 11/17 | 11/17 | 2 h | 2 h | = | <Badge text="Completed" variant="success" /> |
+| 23 | **UI** | Settings rework (folder, local mods, Java) | 🟡 Medium | 11/17 | 11/17 | 6 h | 5 h | -1 h | <Badge text="Completed" variant="success" /> |
+| 24 | **CI/CD** | GitHub Actions CI: tests + 4-platform build matrix | 🔴 High | 11/18 | 11/18 | 4 h | 4 h | = | <Badge text="Completed" variant="success" /> |
+| 25 | **Fix** | `home.css` import casing (Linux build) | 🔴 High | 11/18 | 11/18 | 0.5 h | 0.5 h | = | <Badge text="Completed" variant="success" /> |
+| 26 | **Docs** | Use cases page + README local storage | 🟢 Low | 11/18 | 11/18 | 2 h | 2.5 h | +0.5 h | <Badge text="Completed" variant="success" /> |
+| 27 | **UI** | Server news in the manifest and on the home page | 🟡 Medium | 11/23 | 11/23 | 4 h | 5 h | +1 h | <Badge text="Not committed" variant="caution" /> |
+| 28 | **UI** | On-demand page loading (`React.lazy`) | 🟢 Low | 11/23 | 11/23 | 1 h | 1 h | = | <Badge text="Not committed" variant="caution" /> |
+| 29 | **Auth** | Yggdrasil client (Heretic IDP) | 🔴 High | 11/24 | 11/24 | 5 h | 4 h | -1 h | <Badge text="Not committed" variant="caution" /> |
+| 30 | **Auth** | Persisted session + account commands (login, profile, logout) | 🔴 High | 11/24 | 11/24 | 3 h | 3 h | = | <Badge text="Not committed" variant="caution" /> |
+| 31 | **Auth** | Verified authlib-injector download | 🔴 High | 11/25 | 11/25 | 3 h | 3 h | = | <Badge text="Not committed" variant="caution" /> |
+| 32 | **Auth** | Authenticated launch (token validate/refresh, javaagent) | 🔴 High | 11/25 | 11/25 | 4 h | 4 h | = | <Badge text="Not committed" variant="caution" /> |
+| 33 | **UI** | Account page: login, profiles, logout | 🔴 High | 11/30 | 11/30 | 5 h | 4 h | -1 h | <Badge text="Not committed" variant="caution" /> |
+| 34 | **UI** | Player's real skin in the 3D viewer | 🟡 Medium | 11/30 | 11/30 | 2 h | 2 h | = | <Badge text="Not committed" variant="caution" /> |
+| 35 | **Docs** | Journal, roadmap, architecture, build catch-up | 🟡 Medium | 11/30 | 11/30 | 2 h | 1.5 h | -0.5 h | <Badge text="Not committed" variant="caution" /> |
+| | | **Total** | | 10/26 | 11/30 | **115.5 h** | **106.5 h** | **-9 h** | |
+
+:::note
+Tasks marked **Not committed** (from 11/23 on) are done in the code but not committed yet.
+:::
+
+### Upcoming tasks
+
+Dates are **planned** and follow the Monday / Tuesday / Wednesday rhythm.
+
+| # | Component | Task | Priority | Planned start | Planned end | Estimate | Status |
+| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| 36 | **Git** | Commit work in progress (news, auth, Account page) | 🔴 High | 12/01 | 12/01 | 1 h | <Badge text="To Do" variant="default" /> |
+| 37 | **Docs** | Update Use cases (Heretic account) | 🟡 Medium | 12/01 | 12/01 | 2 h | <Badge text="To Do" variant="default" /> |
+| 38 | **CI/CD** | Auto-publish to GitHub Releases on `vX.Y.Z` tag | 🔴 High | 12/01 | 12/01 | 4 h | <Badge text="To Do" variant="default" /> |
+| 39 | **Engine** | Java auto-install on Linux and macOS | 🔴 High | 12/02 | 12/02 | 6 h | <Badge text="To Do" variant="default" /> |
+| 40 | **CI/CD** | Add `clippy` to CI | 🟡 Medium | 12/02 | 12/02 | 1 h | <Badge text="To Do" variant="default" /> |
+| 41 | **Modding** | Resource pack and config sync | 🟡 Medium | 12/03 | 12/07 | 10 h | <Badge text="To Do" variant="default" /> |
+| 42 | **Engine** | Crash handling + crash log saving | 🟡 Medium | 12/08 | 12/08 | 5 h | <Badge text="To Do" variant="default" /> |
+| 43 | **UX** | Integrated game log console | 🟢 Low | 12/09 | 12/09 | 6 h | <Badge text="To Do" variant="default" /> |
+| 44 | **UI** | Advanced settings: JVM arguments and resolution | 🟢 Low | 12/09 | 12/09 | 3 h | <Badge text="To Do" variant="default" /> |
+| 45 | **Release** | Launcher auto-update (verified signature) | 🟡 Medium | 12/14 | 12/15 | 12 h | <Badge text="To Do" variant="default" /> |
+| 46 | **Release** | Executable signing (Windows, macOS) | 🟡 Medium | 12/16 | 12/16 | 5 h | <Badge text="To Do" variant="default" /> |
+| 47 | **Release** | Binary size optimization (LTO, strip) | 🟢 Low | 12/16 | 12/16 | 2 h | <Badge text="To Do" variant="default" /> |
+| | | **Total** | | 12/01 | 12/16 | **57 h** | |
+
+### Summary
+
+| Indicator | Value |
+| :--- | :---: |
+| Completed tasks | 35 |
+| Upcoming tasks | 12 |
+| Estimated time (completed) | 115.5 h |
+| Actual time spent | 106.5 h (≈ 15.2 days) |
+| Estimate / actual ratio | 108 % |
+| Remaining work (estimated) | 57 h (≈ 8.1 days) |
