@@ -10,7 +10,7 @@ use crate::storage::{
     paths::AppPaths,
 };
 
-const DEFAULT_MANIFEST_URL: &str = "http://localhost:25574/api/manifest";
+const DEFAULT_MANIFEST_URL: &str = "http://localhost:81/api/manifest";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(untagged)]

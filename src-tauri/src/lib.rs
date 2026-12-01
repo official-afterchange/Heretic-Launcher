@@ -11,6 +11,8 @@ use crate::{auth::AuthState, commands::launch::LaunchState, launcher::manifest::
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    load_dev_env();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -69,4 +71,18 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// En dev, charge le `.env` à la racine du projet (les variables déjà définies sont prioritaires).
+/// Ignoré dans les builds release : seules les variables d'environnement réelles comptent.
+fn load_dev_env() {
+    #[cfg(debug_assertions)]
+    {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.env");
+        match dotenvy::from_path(&path) {
+            Ok(()) => println!("Variables chargées depuis {}", path.display()),
+            Err(dotenvy::Error::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => eprintln!("Fichier .env illisible : {error}"),
+        }
+    }
 }
