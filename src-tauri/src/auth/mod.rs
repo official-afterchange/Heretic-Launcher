@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::storage::{json, paths::AppPaths};
 
 /// URL de l'API Yggdrasil par défaut (instance Docker locale de Heretic-IDP).
-const DEFAULT_AUTH_URL: &str = "http://localhost:8082";
+const DEFAULT_AUTH_URL: &str = "http://localhost:25570";
 
 /// Racine de l'API Yggdrasil, sans slash final. Surchargée par `HERETIC_AUTH_URL`.
 pub fn auth_server_url() -> String {
