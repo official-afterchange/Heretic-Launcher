@@ -237,11 +237,21 @@ button.link:hover:not(:disabled) { background: none; color: var(--white); }
 
 /* « Heretic » en haut à gauche : la marque de l'IDP, petites capitales blanches très espacées. */
 .topnav .mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
     color: var(--white);
     font-size: 0.7rem;
     letter-spacing: 0.32em;
     text-transform: uppercase;
     cursor: default;
+}
+/* Le logo, à la hauteur des petites capitales ; `pointer-events: none` laisse passer le clic
+   jusqu'à la zone de déplacement de la fenêtre. */
+.topnav .mark .symbol {
+    width: 1.35rem;
+    height: 1.35rem;
+    pointer-events: none;
 }
 
 /* Le joueur connecté, en haut à droite : son visage et son pseudo, liés à la page Compte.
