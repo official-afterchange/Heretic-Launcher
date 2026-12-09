@@ -47,18 +47,7 @@ Un dossier d’installation personnalisé remplace uniquement la racine `profile
 
 [MIT](./LICENSE)
 
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
-
-Windows installers published on the [Releases](https://github.com/official-afterchange/Heretic-Launcher/releases) page are built from this repository by GitHub Actions ([release workflow](./.github/workflows/release.yml)) and signed only after manual approval. Only the project's own build outputs are signed.
-
-Team roles:
-
-- Committers and reviewers: [AfterChange](https://github.com/official-afterchange)
-- Approvers: [AfterChange](https://github.com/official-afterchange)
-
-### Privacy policy
+## Privacy policy
 
 Heretic Launcher only contacts other systems to do what the player asks of it: log in, install and launch the game, and show the server's status and news. It sends no telemetry and no analytics. It connects to:
 
