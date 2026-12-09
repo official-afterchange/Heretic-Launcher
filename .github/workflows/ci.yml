@@ -1,5 +1,15 @@
+# ============================================================================
+#  Fichier généré par Claude (Anthropic).
+#  Commentaires détaillés ajoutés via Claude Code le 02/12/2026.
+# ============================================================================
+
+# Intégration continue (GitHub Actions).
+# À chaque push ou pull request sur `main` :
+#   1. job « test »  : formatage Rust, tests Rust, lint + build du frontend, build de la doc ;
+#   2. job « build » : si les tests passent, compile les installateurs pour Windows, Linux et macOS.
 name: CI
 
+# Déclencheurs : push/PR sur main, ou lancement manuel depuis l'onglet Actions.
 on:
   push:
     branches: [main]
@@ -7,21 +17,28 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Droits minimaux : lecture seule du dépôt.
 permissions:
   contents: read
 
+# Un nouveau push sur la même branche annule l'exécution précédente encore en cours.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # ---------------------------------------------------------------------------
+  # Tests et vérifications (sur Linux)
+  # ---------------------------------------------------------------------------
   test:
     name: Tests and checks
     runs-on: ubuntu-24.04
     steps:
+      # Récupère le code du dépôt.
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Bibliothèques système nécessaires pour compiler une appli Tauri sous Linux (WebKitGTK, etc.).
       - name: Install Linux desktop dependencies
         run: |
           sudo apt-get update
@@ -36,45 +53,60 @@ jobs:
             patchelf \
             librsvg2-dev
 
+      # Node.js 22, avec mise en cache des paquets npm.
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
+      # Rust stable + rustfmt (formateur de code).
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
 
+      # Cache des dépendances Rust compilées pour accélérer les exécutions suivantes.
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
 
+      # Installe exactement les versions de package-lock.json.
       - name: Install JavaScript dependencies
         run: npm ci
 
+      # Échoue si le code Rust n'est pas formaté avec `cargo fmt`.
       - name: Check Rust formatting
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
 
+      # Lance tous les tests unitaires Rust (`--locked` : refuse de modifier Cargo.lock).
       - name: Run Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
 
+      # ESLint sur le frontend.
       - name: Lint frontend
         run: npm run lint
 
+      # Vérification TypeScript + build Vite du frontend.
       - name: Build frontend
         run: npm run build
 
+      # Build du site de documentation Astro.
       - name: Build documentation
         run: npm run docs:build
 
+  # ---------------------------------------------------------------------------
+  # Compilation des installateurs, une machine par plateforme (matrice)
+  # ---------------------------------------------------------------------------
   build:
     name: Build ${{ matrix.name }}
+    # Ne démarre que si le job « test » a réussi.
     needs: test
     strategy:
+      # Un échec sur une plateforme n'annule pas les autres.
       fail-fast: false
+      # Chaque entrée = une exécution du job avec ces valeurs (accessibles via ${{ matrix.xxx }}).
       matrix:
         include:
           - name: Windows x64
@@ -103,6 +135,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Dépendances système, seulement sur Linux.
       - name: Install Linux desktop dependencies
         if: runner.os == 'Linux'
         run: |
@@ -124,6 +157,7 @@ jobs:
           node-version: 22
           cache: npm
 
+      # Rust avec la cible de compilation de cette plateforme.
       - name: Set up Rust target
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -137,9 +171,11 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm ci
 
+      # Compile l'application en release et produit les installateurs (msi/nsis, deb, dmg).
       - name: Build native installer
         run: npm run tauri -- build --target ${{ matrix.rust-target }} --bundles ${{ matrix.bundles }}
 
+      # Met les installateurs à disposition en téléchargement dans l'onglet Actions (14 jours).
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:

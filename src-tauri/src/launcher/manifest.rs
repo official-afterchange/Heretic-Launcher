@@ -1,3 +1,15 @@
+// ============================================================================
+//  Fichier généré par Claude (Anthropic).
+//  Commentaires détaillés ajoutés via Claude Code le 02/12/2026.
+// ============================================================================
+
+// Manifest Heretic : fichier JSON publié par le serveur Heretic qui décrit le modpack,
+// la liste des serveurs, et pour chacun la version de Minecraft, le loader, Java, les mods
+// et les actualités (news). Le launcher s'en sert pour créer/mettre à jour l'instance automatiquement.
+//
+// Principe d'« héritage » : chaque réglage peut être défini au niveau du serveur ;
+// s'il est absent, on utilise celui défini au niveau du modpack.
+
 use std::{path::Path, sync::Mutex, time::Duration};
 
 use serde::{Deserialize, Serialize};
@@ -10,8 +22,11 @@ use crate::storage::{
     paths::AppPaths,
 };
 
+/// URL par défaut du manifest (API locale de test). Surchargée par `HERETIC_MANIFEST_URL`.
 const DEFAULT_MANIFEST_URL: &str = "http://localhost:81/api/manifest";
 
+/// Valeur pouvant être écrite en texte (`"26.2"`) ou en nombre (`26.2`) dans le JSON.
+/// `untagged` : serde essaie chaque forme.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(untagged)]
 pub enum ManifestValue {
@@ -20,6 +35,7 @@ pub enum ManifestValue {
 }
 
 impl ManifestValue {
+    /// Renvoie la valeur sous forme de texte, quelle que soit sa forme d'origine.
     pub fn as_string(&self) -> String {
         match self {
             Self::String(value) => value.clone(),
@@ -28,18 +44,23 @@ impl ManifestValue {
     }
 }
 
+/// Racine du manifest.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct LauncherManifest {
+    /// Version du manifest (un hash) : change à chaque modification → réinstallation.
     pub version: String,
     pub modpack: ModpackManifest,
+    /// Actualités globales (format libre, transmis tel quel à l'interface).
     #[serde(default)]
     pub news: serde_json::Value,
     #[serde(default)]
     pub count: usize,
+    /// Mods au niveau racine (ancien format).
     #[serde(default)]
     pub mods: Vec<ModManifest>,
 }
 
+/// Description du modpack et de ses réglages par défaut.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct ModpackManifest {
     pub id: ManifestValue,
@@ -49,14 +70,17 @@ pub struct ModpackManifest {
     pub description: String,
     #[serde(default)]
     pub author: String,
+    /// Réglages par défaut, hérités par les serveurs qui ne les redéfinissent pas.
     #[serde(default)]
     pub minecraft: Option<MinecraftManifest>,
     #[serde(default)]
     pub loader: Option<LoaderManifest>,
     #[serde(default)]
     pub java: Option<JavaManifest>,
+    /// Liste des serveurs (format multi-serveur actuel).
     #[serde(default)]
     pub servers: Vec<ServerManifest>,
+    /// Serveur unique (ancien format, utilisé si `servers` est vide).
     #[serde(default)]
     pub server: Option<ServerManifest>,
     // Compatibilité avec les anciens manifests qui fournissaient une adresse aplatie.
@@ -66,24 +90,29 @@ pub struct ModpackManifest {
     pub mods: Vec<ModManifest>,
 }
 
+/// Un serveur jouable.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct ServerManifest {
+    /// Identifiant unique (sert aussi de nom de dossier).
     #[serde(default)]
     pub id: String,
     #[serde(default)]
     pub name: String,
+    /// Adresse (`address` est le champ moderne, `ip` l'ancien).
     #[serde(default)]
     pub address: Option<String>,
     #[serde(default)]
     pub ip: Option<String>,
     #[serde(default)]
     pub port: Option<u16>,
+    /// Réglages propres à ce serveur (sinon hérités du modpack).
     #[serde(default)]
     pub minecraft: Option<MinecraftManifest>,
     #[serde(default)]
     pub loader: Option<LoaderManifest>,
     #[serde(default)]
     pub java: Option<JavaManifest>,
+    /// Actualités de ce serveur (affichées sur la page d'accueil).
     #[serde(default)]
     pub news: serde_json::Value,
     #[serde(default)]
@@ -91,6 +120,8 @@ pub struct ServerManifest {
 }
 
 impl ModpackManifest {
+    /// Trouve le serveur `server_id` ; à défaut, le premier de la liste.
+    /// Ancien format (pas de liste) : renvoie le serveur unique.
     pub fn find_server(&self, server_id: Option<&str>) -> Option<&ServerManifest> {
         if self.servers.is_empty() {
             return self.server.as_ref();
@@ -100,6 +131,10 @@ impl ModpackManifest {
             .or_else(|| self.servers.first())
     }
 
+    // Les quatre fonctions suivantes appliquent l'héritage : réglage du serveur s'il existe,
+    // sinon réglage du modpack. (`'a` = durée de vie : le résultat emprunte `self` ou `server`.)
+
+    /// Version de Minecraft pour ce serveur.
     pub fn minecraft_for<'a>(
         &'a self,
         server: Option<&'a ServerManifest>,
@@ -109,6 +144,7 @@ impl ModpackManifest {
             .or(self.minecraft.as_ref())
     }
 
+    /// Loader (vanilla/fabric) pour ce serveur.
     pub fn loader_for<'a>(
         &'a self,
         server: Option<&'a ServerManifest>,
@@ -118,12 +154,14 @@ impl ModpackManifest {
             .or(self.loader.as_ref())
     }
 
+    /// Version de Java requise pour ce serveur.
     pub fn java_for<'a>(&'a self, server: Option<&'a ServerManifest>) -> Option<&'a JavaManifest> {
         server
             .and_then(|server| server.java.as_ref())
             .or(self.java.as_ref())
     }
 
+    /// Mods pour ce serveur : sa propre liste si elle n'est pas vide, sinon celle du modpack.
     pub fn mods_for<'a>(&'a self, server: Option<&'a ServerManifest>) -> &'a [ModManifest] {
         server
             .filter(|server| !server.mods.is_empty())
@@ -131,6 +169,8 @@ impl ModpackManifest {
             .unwrap_or(&self.mods)
     }
 
+    /// Construit l'adresse complète « hôte:port » du serveur, en gérant IPv4, noms de domaine
+    /// et IPv6 (qui doit être entre crochets quand on ajoute un port). `None` = pas d'adresse.
     pub fn server_address(&self, server: Option<&ServerManifest>) -> Option<String> {
         let server = server.or(self.server.as_ref());
         if let Some(server) = server {
@@ -138,6 +178,7 @@ impl ModpackManifest {
             if address.is_empty() {
                 return None;
             }
+            // IPv6 déjà entre crochets : on garde le port s'il est présent, sinon on l'ajoute.
             if address.starts_with('[') {
                 let suffix = address
                     .split_once(']')
@@ -152,6 +193,7 @@ impl ModpackManifest {
                 return Some(format!("{address}:{}", server.port.unwrap_or(25565)));
             }
             let colon_count = address.matches(':').count();
+            // « hôte:port » déjà complet.
             if colon_count == 1 {
                 if let Some((_, port)) = address.rsplit_once(':') {
                     if port.parse::<u16>().is_ok() {
@@ -159,14 +201,18 @@ impl ModpackManifest {
                     }
                 }
             }
+            // IPv6 brute : on l'entoure de crochets avant d'ajouter le port.
             if colon_count > 1 {
                 return Some(format!("[{address}]:{}", server.port.unwrap_or(25565)));
             }
+            // Hôte sans port : port du manifest ou 25565 par défaut.
             if colon_count == 0 {
                 return Some(format!("{address}:{}", server.port.unwrap_or(25565)));
             }
+            // Un « : » mais port invalide.
             return None;
         }
+        // Très ancien format : adresse directement dans le modpack.
         self.server_address.clone()
     }
 }
@@ -178,6 +224,7 @@ pub struct MinecraftManifest {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct LoaderManifest {
+    /// « type » est un mot réservé en Rust, d'où le renommage.
     #[serde(rename = "type")]
     pub loader_type: String,
     pub version: Option<String>,
@@ -185,17 +232,22 @@ pub struct LoaderManifest {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct JavaManifest {
+    /// Version de Java recommandée (ex. 21).
     pub version: u32,
+    /// Version minimale acceptée si Java est déjà installé sur le PC.
     #[serde(default)]
     pub minimum_version: Option<u32>,
 }
 
+/// Un mod à installer, avec au moins une empreinte pour vérifier le téléchargement.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct ModManifest {
+    /// Nom du fichier (ex. `sodium-0.6.0.jar`).
     pub name: String,
     pub id: String,
     pub version: String,
     pub loader: String,
+    /// Taille en octets.
     pub size: u64,
     #[serde(default)]
     pub sha1: Option<String>,
@@ -206,8 +258,10 @@ pub struct ModManifest {
     pub url: String,
 }
 
+/// Dernier manifest chargé, gardé en mémoire pour les autres commandes (paramètres, lancement).
 pub struct ManifestState(pub Mutex<Option<LauncherManifest>>);
 
+/// Vérifie qu'une empreinte a la bonne longueur et ne contient que des caractères hexadécimaux.
 fn validate_hash(hash: &str, expected_length: usize, label: &str) -> Result<(), String> {
     if hash.len() != expected_length || !hash.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(format!("Hash {label} invalide dans le manifest."));
@@ -215,11 +269,14 @@ fn validate_hash(hash: &str, expected_length: usize, label: &str) -> Result<(), 
     Ok(())
 }
 
+/// Contrôle complet du manifest avant de s'en servir. Le manifest vient d'internet :
+/// on refuse tout ce qui est incomplet ou potentiellement dangereux (noms de fichiers piégés, etc.).
 pub fn validate_manifest(manifest: &LauncherManifest) -> Result<(), String> {
     if manifest.version.trim().is_empty() || manifest.modpack.name.trim().is_empty() {
         return Err("Le manifest est incomplet : version et nom du modpack sont requis.".into());
     }
 
+    // Ancien format (pas de liste de serveurs) : le modpack doit tout définir lui-même.
     if manifest.modpack.servers.is_empty() {
         validate_runtime_config(
             manifest.modpack.minecraft.as_ref(),
@@ -227,6 +284,7 @@ pub fn validate_manifest(manifest: &LauncherManifest) -> Result<(), String> {
             manifest.modpack.java.as_ref(),
         )?;
     }
+    // Chaque serveur : identifiant valide et unique (insensible à la casse), configuration complète.
     let mut server_ids = std::collections::HashSet::new();
     for server in &manifest.modpack.servers {
         if server.id.trim().is_empty()
@@ -248,6 +306,7 @@ pub fn validate_manifest(manifest: &LauncherManifest) -> Result<(), String> {
         )?;
     }
 
+    // Adresses et ports (liste de serveurs + serveur unique de l'ancien format).
     for server in manifest
         .modpack
         .servers
@@ -264,6 +323,7 @@ pub fn validate_manifest(manifest: &LauncherManifest) -> Result<(), String> {
         }
     }
 
+    // Les mods à tous les niveaux.
     validate_mods(&manifest.mods)?;
     validate_mods(&manifest.modpack.mods)?;
     for server in &manifest.modpack.servers {
@@ -272,6 +332,7 @@ pub fn validate_manifest(manifest: &LauncherManifest) -> Result<(), String> {
     Ok(())
 }
 
+/// Vérifie que Minecraft, le loader et Java sont tous définis et cohérents.
 fn validate_runtime_config(
     minecraft: Option<&MinecraftManifest>,
     loader: Option<&LoaderManifest>,
@@ -288,6 +349,7 @@ fn validate_runtime_config(
     {
         return Err("La configuration Minecraft ou loader du serveur est invalide.".into());
     }
+    // Java : version non nulle, et version minimale entre 1 et la version recommandée.
     if let Some(java) = java {
         if java.version == 0
             || java
@@ -300,9 +362,13 @@ fn validate_runtime_config(
     Ok(())
 }
 
+/// Vérifie une liste de mods : nom de fichier simple en .jar et unique, taille plausible,
+/// au moins une empreinte bien formée, URL en http(s).
 fn validate_mods(mods: &[ModManifest]) -> Result<(), String> {
     let mut names = std::collections::HashSet::new();
     for item in mods {
+        // Le nom doit être un nom de fichier seul : « ../outside.jar » serait refusé
+        // car son `file_name()` (« outside.jar ») diffère du nom complet.
         let filename = Path::new(&item.name)
             .file_name()
             .and_then(|value| value.to_str());
@@ -316,6 +382,7 @@ fn validate_mods(mods: &[ModManifest]) -> Result<(), String> {
                 item.name
             ));
         }
+        // Entre 1 octet et 1 Go.
         if item.size == 0 || item.size > 1_073_741_824 {
             return Err(format!("Taille invalide pour le mod {}.", item.name));
         }
@@ -325,6 +392,7 @@ fn validate_mods(mods: &[ModManifest]) -> Result<(), String> {
                 item.name
             ));
         }
+        // Longueurs en hexadécimal : SHA-1 = 40, SHA-256 = 64, SHA-512 = 128 caractères.
         if let Some(hash) = &item.sha1 {
             validate_hash(hash, 40, &format!("SHA-1 de {}", item.name))?;
         }
@@ -343,6 +411,8 @@ fn validate_mods(mods: &[ModManifest]) -> Result<(), String> {
     Ok(())
 }
 
+/// Télécharge et valide le manifest, puis le met en cache sur disque.
+/// En cas d'échec (hors ligne, serveur en panne…), utilise la dernière copie en cache.
 pub async fn fetch_manifest(paths: &AppPaths) -> Result<LauncherManifest, String> {
     let url =
         std::env::var("HERETIC_MANIFEST_URL").unwrap_or_else(|_| DEFAULT_MANIFEST_URL.to_owned());
@@ -354,6 +424,8 @@ pub async fn fetch_manifest(paths: &AppPaths) -> Result<LauncherManifest, String
         .map_err(|error| error.to_string())?;
     let cache_path = paths.manifest_cache.clone();
 
+    // Bloc asynchrone exécuté immédiatement : permet d'utiliser `?` et de récupérer
+    // un seul `Result` pour toute la partie « en ligne ».
     let remote_result = async {
         let manifest = client
             .get(&url)
@@ -366,6 +438,7 @@ pub async fn fetch_manifest(paths: &AppPaths) -> Result<LauncherManifest, String
             .await
             .map_err(|error| format!("Manifest illisible : {error}"))?;
         validate_manifest(&manifest)?;
+        // Manifest valide : on le sauvegarde pour le mode hors ligne.
         json::save(&cache_path, &manifest)
             .map_err(|error| format!("Impossible de mettre le manifest en cache : {error}"))?;
         Ok::<LauncherManifest, String>(manifest)
@@ -374,6 +447,8 @@ pub async fn fetch_manifest(paths: &AppPaths) -> Result<LauncherManifest, String
 
     match remote_result {
         Ok(manifest) => Ok(manifest),
+        // Échec en ligne : on tente le cache. Si le cache manque aussi,
+        // on renvoie l'erreur d'origine (plus parlante).
         Err(remote_error) => {
             let cached = tokio::fs::read(&cache_path)
                 .await
@@ -386,12 +461,15 @@ pub async fn fetch_manifest(paths: &AppPaths) -> Result<LauncherManifest, String
     }
 }
 
+/// Crée ou met à jour l'instance locale pour qu'elle corresponde au manifest
+/// (version de Minecraft, loader, adresse du serveur), puis la sélectionne.
 fn apply_manifest_instance(
     manifest: &LauncherManifest,
     paths: &AppPaths,
     config: &Mutex<Config>,
 ) -> Result<(), String> {
     let pack = &manifest.modpack;
+    // L'id de l'instance est dérivé de l'id du modpack.
     let id = slugify(&pack.id.as_string());
     if id.is_empty() {
         return Err("Le nom du modpack ne peut pas produire un identifiant d’instance.".into());
@@ -402,11 +480,13 @@ fn apply_manifest_instance(
         .selected_server_id
         .clone();
     let server = pack.find_server(selected_server_id.as_deref());
+    // Ancien format sans liste : pas d'id de serveur à mémoriser.
     let resolved_server_id = if pack.servers.is_empty() {
         None
     } else {
         server.map(|server| server.id.clone())
     };
+    // Réglages effectifs du serveur choisi (avec héritage).
     let minecraft_version = pack
         .minecraft_for(server)
         .ok_or("Le manifest ne définit pas de version Minecraft pour ce serveur")?
@@ -417,6 +497,7 @@ fn apply_manifest_instance(
         .ok_or("Le manifest ne définit pas de loader pour ce serveur")?;
     let loader_version = loader.version.clone();
     let server_address = pack.server_address(server);
+    // Instance existante, ou nouvelle instance si elle n'existe pas encore.
     let current = Instance::load(&paths.profiles, &id);
     let instance_exists = current.is_ok();
     let mut instance = match current {
@@ -433,16 +514,19 @@ fn apply_manifest_instance(
         },
     };
 
+    // Quelque chose d'important a-t-il changé depuis la dernière installation ?
     let changed = instance.manifest_version.as_deref() != Some(manifest.version.as_str())
         || instance.minecraft_version != minecraft_version
         || instance.loader != loader.loader_type
         || instance.loader_version != loader_version;
+    // Met à jour l'instance avec les valeurs du manifest.
     instance.name = pack.name.clone();
     instance.minecraft_version = minecraft_version;
     instance.loader = loader.loader_type.clone();
     instance.loader_version = loader_version;
     instance.server_address = server_address;
     instance.manifest_version = Some(manifest.version.clone());
+    // Si oui, l'instance devra être réinstallée au prochain lancement.
     if changed {
         instance.installed = false;
     }
@@ -453,6 +537,7 @@ fn apply_manifest_instance(
         Instance::create(&paths.profiles, instance)?;
     }
 
+    // Mémorise le serveur et l'instance sélectionnés (sauvegarde seulement si changement).
     let mut config = config.lock().map_err(|error| error.to_string())?;
     if config.selected_server_id != resolved_server_id {
         config.selected_server_id = resolved_server_id;
@@ -465,6 +550,8 @@ fn apply_manifest_instance(
     Ok(())
 }
 
+/// Commande appelée par l'interface au démarrage (et au changement de serveur) :
+/// récupère le manifest, synchronise l'instance, le met en mémoire et prévient l'interface.
 #[tauri::command]
 pub async fn get_launcher_manifest(
     app: AppHandle,
@@ -475,14 +562,17 @@ pub async fn get_launcher_manifest(
     let manifest = fetch_manifest(&paths).await?;
     apply_manifest_instance(&manifest, &paths, &config)?;
     *state.0.lock().map_err(|error| error.to_string())? = Some(manifest.clone());
+    // Événement « manifest-updated » : les autres parties de l'interface peuvent se rafraîchir.
     let _ = app.emit("manifest-updated", &manifest);
     Ok(manifest)
 }
 
+// Tests unitaires (`cargo test`).
 #[cfg(test)]
 mod tests {
     use super::{LauncherManifest, validate_manifest};
 
+    /// Exemple de manifest au format « serveur unique » renvoyé par l'API.
     const SAMPLE: &str = r#"{
             "version":"b16c94a604c11c6c53657c6b1028ededcec50fe6",
             "modpack":{
@@ -501,6 +591,7 @@ mod tests {
             }]
         }"#;
 
+    /// L'exemple est lu et validé ; version numérique convertie en texte ; adresse complétée.
     #[test]
     fn parses_and_validates_the_api_manifest_shape() {
         let manifest: LauncherManifest = serde_json::from_str(SAMPLE).unwrap();
@@ -529,6 +620,7 @@ mod tests {
         assert_eq!(manifest.mods.len(), 1);
     }
 
+    /// Un nom de mod « ../outside.jar » (au niveau racine) est refusé.
     #[test]
     fn rejects_manifest_mod_path_traversal() {
         let unsafe_manifest = SAMPLE.replace("fabric-api-0.161.0+26.2.jar", "../outside.jar");
@@ -536,6 +628,7 @@ mod tests {
         assert!(validate_manifest(&manifest).is_err());
     }
 
+    /// Même chose au niveau du modpack.
     #[test]
     fn rejects_modpack_level_mod_path_traversal() {
         let json = SAMPLE.replace(
@@ -546,6 +639,7 @@ mod tests {
         assert!(validate_manifest(&manifest).is_err());
     }
 
+    /// Format multi-serveur : réglages par serveur, news, serveur inconnu → premier serveur.
     #[test]
     fn parses_multi_server_manifest_with_per_server_game_settings() {
         let json = r#"{

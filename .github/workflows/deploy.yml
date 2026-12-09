@@ -1,5 +1,12 @@
+# ============================================================================
+#  Fichier généré par Claude (Anthropic).
+#  Commentaires détaillés ajoutés via Claude Code le 02/12/2026.
+# ============================================================================
+
+# Publication du site de documentation (Astro/Starlight) sur GitHub Pages.
 name: Deploy Starlight to Github Pages
 
+# Lancé à la main, ou à chaque push sur main qui modifie la doc ou sa configuration.
 on:
   workflow_dispatch:
   push:
@@ -8,16 +15,19 @@ on:
       - 'docs/**'
       - 'astro.config.mjs'
 
+# Droits requis pour publier sur GitHub Pages.
 permissions:
   contents: read
   pages: write
   id-token: write
 
+# Un seul déploiement à la fois ; un nouveau annule celui en cours.
 concurrency:
   group: "pages"
   cancel-in-progress: true
 
 jobs:
+  # Étape 1 : construire le site statique dans ./dist.
   build:
     runs-on: ubuntu-latest
     steps:
@@ -35,14 +45,17 @@ jobs:
       - name: Build site
         run: npm run docs:build
 
+      # Envoie le dossier ./dist comme « artefact » destiné à GitHub Pages.
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
 
+  # Étape 2 : publier l'artefact sur GitHub Pages.
   deploy:
     environment:
       name: github-pages
+      # URL du site publié, affichée dans l'interface GitHub.
       url: ${{ steps.deployment.outputs.page_url }}
     needs: build
     runs-on: ubuntu-latest

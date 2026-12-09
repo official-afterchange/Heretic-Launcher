@@ -1,8 +1,16 @@
+# ============================================================================
+#  Fichier généré par Claude (Anthropic).
+#  Commentaires détaillés ajoutés via Claude Code le 02/12/2026.
+# ============================================================================
+
+# Manifeste Cargo du backend Rust : nom du paquet, dépendances et options de compilation.
+
 [package]
 name = "heretic-launcher"
 version = "0.1.0"
 description = "A Tauri App"
 authors = ["you"]
+# Édition 2024 du langage Rust (permet notamment `let ... else` et les chaînes `if let ... &&`).
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -14,29 +22,53 @@ edition = "2024"
 name = "heretic_launcher_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+# Dépendances utilisées uniquement par build.rs.
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+# Framework d'application de bureau (fenêtre + pont Rust ↔ JavaScript).
 tauri = { version = "2", features = [] }
+# Plugins Tauri : ouvrir des liens/dossiers, boîtes de dialogue natives.
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"
+# Liens `heretic://` ouverts par le site après la connexion, et transmission de ces liens
+# au launcher déjà ouvert (sinon Windows en lancerait un second).
+tauri-plugin-deep-link = "2"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+# Analyse des liens `heretic://auth?code=…&state=…`.
+url = "2"
+# Nombres aléatoires du système (secrets de la connexion par le site).
+getrandom = "0.3"
+# Conversion des structures Rust en JSON et inversement.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Client HTTP (téléchargements, API). `rustls-tls` = TLS en pur Rust, sans OpenSSL.
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+# Empreintes SHA-1 / SHA-256 / SHA-512 et encodage hexadécimal (vérification des fichiers).
 sha1 = "0.10"
 sha2 = "0.10"
 hex = "0.4"
+# Lecture des archives ZIP/JAR (natives, Java).
 zip = { version = "2", default-features = false, features = ["deflate"] }
+# Outils pour les flux asynchrones (téléchargements en parallèle).
 futures-util = "0.3"
+# Runtime asynchrone : réseau, fichiers, processus, minuteries, verrous async.
 tokio = { version = "1", features = ["net", "io-util", "time", "fs", "process", "sync"] }
+# Encodage/décodage Base64 (skins, métadonnées authlib-injector).
 base64 = "0.22"
+# Lecture du fichier .env en développement.
 dotenvy = "0.15"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+# Options de la compilation release : exécutable plus petit et plus rapide, mais compilation plus lente.
 [profile.release]
+# Une seule unité de compilation : meilleures optimisations.
 codegen-units = 1
+# Optimisation à l'édition de liens (Link Time Optimization).
 lto = true
 opt-level = 3
+# En cas de panique, arrêt immédiat (pas de déroulage de pile) : binaire plus léger.
 panic = "abort"
+# Retire les symboles de débogage du binaire final.
 strip = true
