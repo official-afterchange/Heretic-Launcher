@@ -1,3 +1,16 @@
+// ============================================================================
+//  Fichier généré par Claude (Anthropic).
+//  Commentaires détaillés ajoutés via Claude Code le 02/12/2026.
+// ============================================================================
+
+// Commandes Tauri de la page « Paramètres » :
+// - afficher le dossier d'installation et la liste des mods du joueur ;
+// - changer le dossier d'installation (avec copie des données existantes) ;
+// - ajouter / supprimer des mods « locaux » (ajoutés à la main par le joueur).
+//
+// Distinction importante : un mod « géré » (managed) est installé par le modpack du
+// manifest Heretic ; le joueur ne peut ni le supprimer ni le remplacer depuis le launcher.
+
 use std::{
     collections::HashSet,
     fs,
@@ -17,24 +30,31 @@ use crate::{
     },
 };
 
+/// Un fichier `.jar` présent dans le dossier `mods/`.
 #[derive(Serialize)]
 pub struct LocalModInfo {
     name: String,
+    /// Taille en octets.
     size: u64,
+    /// `true` si le mod appartient au modpack (non supprimable).
     managed: bool,
 }
 
+/// Données envoyées à la page Paramètres.
 #[derive(Serialize)]
 pub struct SettingsData {
     installation_directory: String,
     local_mods: Vec<LocalModInfo>,
 }
 
+/// Calcule le dossier de jeu actuel (instance sélectionnée + serveur sélectionné +
+/// dossier d'installation éventuel) et y migre les anciennes données si nécessaire.
 fn current_game_dir(
     paths: &AppPaths,
     config: &Mutex<Config>,
     manifest: Option<&LauncherManifest>,
 ) -> Result<PathBuf, String> {
+    // Copie des valeurs utiles de la config dans un bloc, pour relâcher le verrou rapidement.
     let (selected, configured_dir, selected_server) = {
         let config = config.lock().map_err(|error| error.to_string())?;
         (
@@ -45,16 +65,20 @@ fn current_game_dir(
     };
     let id = selected.ok_or("Aucune instance sélectionnée")?;
     let instance = Instance::load(&paths.profiles, &id)?;
+    // Dossier d'installation personnalisé ; une chaîne vide = pas de dossier personnalisé.
     let installation_root = configured_dir
         .as_deref()
         .filter(|path| !path.trim().is_empty())
         .map(PathBuf::from);
+    // Un chemin relatif dépendrait du dossier courant : on l'interdit.
     if installation_root
         .as_ref()
         .is_some_and(|path| !path.is_absolute())
     {
         return Err("Le dossier d’installation doit être un chemin absolu.".into());
     }
+    // Détermine l'identifiant du serveur, par ordre de préférence :
+    // serveur trouvé dans le manifest → id mémorisé dans la config → id de l'instance.
     let pack = manifest.map(|manifest| &manifest.modpack);
     let server = pack.and_then(|pack| pack.find_server(selected_server.as_deref()));
     let server_id = server
@@ -62,6 +86,8 @@ fn current_game_dir(
         .filter(|server_id| !server_id.is_empty())
         .or(selected_server.as_deref())
         .unwrap_or(&id);
+    // Est-ce le premier serveur du manifest ? (lui seul récupère les anciennes données)
+    // `is_none_or` : vrai aussi s'il n'y a pas de manifest ou pas de serveur.
     let is_first_server = pack
         .and_then(|pack| pack.servers.first())
         .is_none_or(|first| first.id == server_id);
@@ -76,6 +102,9 @@ fn current_game_dir(
     Ok(game_dir)
 }
 
+/// Renvoie les noms (en minuscules) des mods gérés par le modpack.
+/// Source principale : le manifest. À défaut (hors ligne), on lit le fichier
+/// `.heretic-managed-mods.json` écrit dans `mods/` lors de la dernière installation.
 fn managed_mod_names(
     manifest: Option<LauncherManifest>,
     selected_server_id: Option<&str>,
@@ -96,6 +125,7 @@ fn managed_mod_names(
     if !from_manifest.is_empty() {
         return from_manifest;
     }
+    // Plan B : liste sauvegardée localement (fichier absent ou invalide → ensemble vide).
     fs::read(mods_dir.join(".heretic-managed-mods.json"))
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Vec<String>>(&bytes).ok())
@@ -105,6 +135,7 @@ fn managed_mod_names(
         .collect()
 }
 
+/// Liste les fichiers `.jar` du dossier `<directory>/mods`, triés par nom.
 fn scan_local_mods(
     directory: &Path,
     managed: &HashSet<String>,
@@ -117,6 +148,7 @@ fn scan_local_mods(
     for entry in fs::read_dir(mods_dir).map_err(|error| error.to_string())? {
         let entry = entry.map_err(|error| error.to_string())?;
         let path = entry.path();
+        // On ignore les dossiers et tout ce qui n'a pas l'extension .jar.
         if !path.is_file()
             || !path
                 .extension()
@@ -135,12 +167,14 @@ fn scan_local_mods(
     Ok(mods)
 }
 
+/// Données affichées à l'ouverture de la page Paramètres.
 #[tauri::command]
 pub fn get_settings_data(
     paths: State<'_, AppPaths>,
     config: State<'_, Mutex<Config>>,
     manifest: State<'_, ManifestState>,
 ) -> Result<SettingsData, String> {
+    // Copie du manifest en cache (peut être `None` s'il n'a pas encore été chargé).
     let manifest = manifest
         .0
         .lock()
@@ -157,12 +191,16 @@ pub fn get_settings_data(
     let mods_dir = game_dir.join("mods");
     let managed = managed_mod_names(manifest, selected_server_id.as_deref(), &mods_dir);
     Ok(SettingsData {
+        // Affiche le dossier personnalisé, ou le dossier `profiles/` par défaut.
         installation_directory: installation_root
             .unwrap_or_else(|| paths.profiles.to_string_lossy().into_owned()),
         local_mods: scan_local_mods(&game_dir, &managed)?,
     })
 }
 
+/// Change le dossier d'installation. `None` (ou vide) = revenir au dossier par défaut.
+/// Les données du dossier actuel sont copiées vers le nouveau (sans écraser).
+/// Renvoie le nouveau dossier de jeu.
 #[tauri::command]
 pub fn set_installation_directory(
     directory: Option<String>,
@@ -170,6 +208,7 @@ pub fn set_installation_directory(
     paths: State<'_, AppPaths>,
     manifest: State<'_, ManifestState>,
 ) -> Result<String, String> {
+    // Nettoie la valeur reçue : espaces retirés, chaîne vide → None.
     let normalized = directory
         .map(|value| value.trim().to_owned())
         .filter(|value| !value.is_empty());
@@ -178,6 +217,7 @@ pub fn set_installation_directory(
         if !path.is_absolute() {
             return Err("Le dossier d’installation doit être un chemin absolu.".into());
         }
+        // Crée le dossier s'il n'existe pas (échoue si pas de droits d'écriture).
         fs::create_dir_all(&path).map_err(|error| error.to_string())?;
     }
 
@@ -197,6 +237,7 @@ pub fn set_installation_directory(
         )
     };
     let instance = Instance::load(&paths.profiles, &instance_id)?;
+    // Même logique de choix du serveur que dans `current_game_dir`.
     let pack = manifest.as_ref().map(|manifest| &manifest.modpack);
     let server = pack.and_then(|pack| pack.find_server(server_id.as_deref()));
     let resolved_server_id = server
@@ -205,16 +246,22 @@ pub fn set_installation_directory(
         .or(server_id.as_deref())
         .unwrap_or(&instance_id);
     let installation_root = normalized.as_deref().map(Path::new);
+    // Nouveau dossier de jeu (dans le nouveau dossier d'installation)…
     let destination = paths.client_game_dir(&instance, resolved_server_id, installation_root);
+    // …ancien dossier de jeu (calculé avec la config actuelle, pas encore modifiée)…
     let source = current_game_dir(&paths, &config, manifest.as_ref())?;
+    // …copie des mondes, options, mods, etc.
     migrate_legacy_game_dir(&source, &destination)?;
 
+    // Enfin, on enregistre le nouveau dossier dans la config.
     let mut config_guard = config.lock().map_err(|error| error.to_string())?;
     config_guard.installation_dir = normalized;
     config_guard.save(&paths.config)?;
     Ok(destination.to_string_lossy().into_owned())
 }
 
+/// Copie des fichiers `.jar` choisis par le joueur dans le dossier `mods/`.
+/// Renvoie la liste des mods mise à jour.
 #[tauri::command]
 pub fn add_local_mods(
     source_paths: Vec<String>,
@@ -239,14 +286,17 @@ pub fn add_local_mods(
     let mods_dir = game_dir.join("mods");
     fs::create_dir_all(&mods_dir).map_err(|error| error.to_string())?;
     let managed = managed_mod_names(current_manifest, selected_server_id.as_deref(), &mods_dir);
+    // Noms déjà traités dans cet appel (pour détecter un même fichier sélectionné deux fois).
     let mut added = HashSet::new();
 
     for source in source_paths {
         let source = PathBuf::from(source);
+        // Nom du fichier sans le chemin (ex. « sodium.jar »).
         let name = source
             .file_name()
             .and_then(|name| name.to_str())
             .ok_or_else(|| format!("Nom de fichier invalide : {}", source.display()))?;
+        // Doit être un vrai fichier .jar.
         if !source.is_file()
             || !source
                 .extension()
@@ -254,16 +304,19 @@ pub fn add_local_mods(
         {
             return Err(format!("Sélectionne uniquement des fichiers .jar : {name}"));
         }
+        // Interdit de remplacer un mod du modpack.
         if managed.contains(&name.to_ascii_lowercase()) {
             return Err(format!(
                 "{name} est géré par le modpack et ne peut pas être remplacé."
             ));
         }
+        // `insert` renvoie false si le nom était déjà dans l'ensemble → doublon.
         if !added.insert(name.to_ascii_lowercase()) {
             return Err(format!(
                 "Le fichier {name} a été sélectionné plusieurs fois."
             ));
         }
+        // Taille raisonnable : ni vide, ni plus de 1 Go.
         let size = fs::metadata(&source)
             .map_err(|error| error.to_string())?
             .len();
@@ -274,6 +327,7 @@ pub fn add_local_mods(
         if destination.exists() {
             return Err(format!("Un mod nommé {name} est déjà installé."));
         }
+        // Copie dans un `.jar.part` puis renommage : Minecraft ne verra jamais un jar incomplet.
         let temporary = destination.with_extension("jar.part");
         fs::copy(&source, &temporary).map_err(|error| error.to_string())?;
         fs::rename(&temporary, &destination).map_err(|error| error.to_string())?;
@@ -281,6 +335,7 @@ pub fn add_local_mods(
     scan_local_mods(&game_dir, &managed)
 }
 
+/// Supprime un mod local (jamais un mod du modpack). Renvoie la liste mise à jour.
 #[tauri::command]
 pub fn remove_local_mod(
     name: String,
@@ -288,6 +343,8 @@ pub fn remove_local_mod(
     config: State<'_, Mutex<Config>>,
     manifest: State<'_, ManifestState>,
 ) -> Result<Vec<LocalModInfo>, String> {
+    // Sécurité : `name` doit être un simple nom de fichier .jar, sans « / » ni « .. »
+    // (sinon on pourrait supprimer un fichier hors du dossier mods).
     let filename = Path::new(&name)
         .file_name()
         .and_then(|value| value.to_str());
