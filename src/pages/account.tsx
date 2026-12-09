@@ -1,124 +1,132 @@
-import { FormEvent, useEffect, useState } from 'react';
+// ============================================================================
+//  Fichier généré par Claude (Anthropic).
+//  Commentaires détaillés ajoutés via Claude Code le 02/12/2026.
+//  Refonte au style de Heretic IDP via Claude Code le 09/12/2026.
+//  Connexion par le site (à la place du formulaire) via Claude Code le 09/12/2026.
+// ============================================================================
+
+// Page « Compte » (route /account), au style des pages compte du site Heretic IDP.
+// Trois affichages possibles :
+//   1. compte pas encore chargé → seulement l'en-tête ;
+//   2. déconnecté → joueur éteint sous son halo + bouton « Se connecter avec le site » (<WebLogin>) ;
+//      le mot de passe se tape sur le site, jamais dans le launcher ;
+//   3. connecté → joueur en 3D sous son halo à gauche ; à droite le profil actif,
+//      son UUID, la liste des profils du compte et les boutons gérer / se déconnecter.
+
+import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+// `listen` reçoit les événements envoyés par le backend Rust (`app.emit(...)`).
+import { listen } from '@tauri-apps/api/event';
+// Ouvre une URL dans le navigateur par défaut du système (plugin Tauri « opener »).
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { useApp, type Account as AccountInfo } from '../context/AppContext';
+import { useApp, type Account as AccountInfo, type WebLoginEvent } from '../context/AppContext';
 import { t } from '../lib/i18n';
-import SkinViewer, { type SkinSource } from '../components/skinviewer';
+import { useAccountSkin } from '../hooks/useAccountSkin';
+import SkinViewer from '../components/skinviewer';
 import './account.css';
 
-type AccountSkin = {
-  data_url: string;
-  slim: boolean;
-};
-
-function openAccountPage(serverUrl: string) {
-  void openUrl(`${serverUrl}/account`).catch((error: unknown) => {
+/**
+ * Ouvre l'espace compte du site Heretic IDP dans le navigateur.
+ * @param view vue de la page compte (`register` = inscription), sinon la page d'accueil du compte
+ */
+function openAccountPage(siteUrl: string, view?: string) {
+  void openUrl(`${siteUrl}/account${view ? `#/${view}` : ''}`).catch((error: unknown) => {
     console.error('Impossible d’ouvrir l’espace compte :', error);
   });
 }
 
-function LoginForm({ serverUrl, onLoggedIn }: { serverUrl: string; onLoggedIn: (account: AccountInfo) => void }) {
-  const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
-  const [pending, setPending] = useState(false);
+/**
+ * Connexion par le site (panneau de la quatrième colonne) :
+ * le bouton ouvre le navigateur sur la page « Autoriser le launcher » ; après l'accord du joueur,
+ * le site renvoie un lien heretic:// au launcher, et le backend émet l'événement « web-login ».
+ * Le compte connecté est enregistré par AppContext (qui écoute aussi cet événement) : ce composant
+ * ne gère que l'attente et les erreurs.
+ * @param siteUrl site Heretic IDP (affiché sous le bouton, et pour l'inscription)
+ */
+function WebLogin({ siteUrl }: { siteUrl: string }) {
+  /** true entre l'ouverture du navigateur et le retour du site. */
+  const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (pending) return;
-    setPending(true);
+  // Fin de la connexion : on sort de l'attente, et on affiche l'erreur s'il y en a une.
+  useEffect(() => {
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+    listen<WebLoginEvent>('web-login', ({ payload }) => {
+      setWaiting(false);
+      setError(payload.error);
+    }).then((stop) => {
+      // `listen` est asynchrone : si la page a déjà été quittée, on se désabonne tout de suite.
+      if (cancelled) stop();
+      else unlisten = stop;
+    }).catch((listenError: unknown) => console.error('Impossible d’écouter la connexion :', listenError));
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
+
+  /** Ouvre le navigateur sur le site (le backend prépare la demande et ses secrets). */
+  const start = async () => {
     setError(null);
     try {
-      const account = await invoke<AccountInfo>('login', { login: identifier.trim(), password });
-      setPassword('');
-      onLoggedIn(account);
-    } catch (loginError) {
-      setError(String(loginError));
-    } finally {
-      setPending(false);
+      await invoke('start_web_login');
+      setWaiting(true);
+    } catch (startError) {
+      setError(String(startError));
     }
   };
 
-  return (
-    <section className="account-details account-login" aria-labelledby="account-login-title">
-      <div className="account-details-heading">
-        <div>
-          <span className="account-eyebrow">{t('ui.account.login.eyebrow')}</span>
-          <h2 id="account-login-title">{t('ui.account.login.title')}</h2>
-        </div>
-      </div>
+  /** Abandonne l'attente : un retour du site arrivant après sera ignoré par le backend. */
+  const cancel = () => {
+    setWaiting(false);
+    void invoke('cancel_web_login');
+  };
 
-      <form className="account-form" onSubmit={submit}>
-        <div className="form-intro">
-          <p>{t('ui.account.login.description')}</p>
-        </div>
-        <div className="form-group">
-          <label htmlFor="login-identifier">{t('ui.account.login.identifier')}</label>
-          <input
-            className="account-input"
-            id="login-identifier"
-            type="text"
-            autoComplete="username"
-            placeholder={t('ui.account.login.identifierPlaceholder')}
-            value={identifier}
-            onChange={(event) => setIdentifier(event.target.value)}
-            required
-          />
-        </div>
-        <div className="form-group">
-          <label htmlFor="login-password">{t('ui.account.login.password')}</label>
-          <input
-            className="account-input"
-            id="login-password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-          />
-        </div>
-        {error && <p className="account-error" role="alert">{error}</p>}
-        <div className="account-save-row">
-          <div className="account-links">
-            <button type="button" className="link-button" onClick={() => openAccountPage(serverUrl)}>
-              {t('ui.account.login.register')}
-            </button>
-            <button type="button" className="link-button" onClick={() => openAccountPage(serverUrl)}>
-              {t('ui.account.login.forgot')}
-            </button>
-          </div>
-          <button className="action-button" type="submit" disabled={pending}>
-            {t(pending ? 'ui.account.login.pending' : 'ui.account.login.submit')}
-            <span aria-hidden="true">→</span>
+  return (
+    <section className="panel login-panel" aria-labelledby="account-login-title">
+      <h2 id="account-login-title">{t('ui.account.login.title')}</h2>
+      <p className="hint">{t(waiting ? 'ui.account.login.waiting' : 'ui.account.login.description')}</p>
+
+      {/* Erreur éventuelle ; role="alert" la fait annoncer par les lecteurs d'écran. */}
+      {error && <p className="msg error" role="alert">{error}</p>}
+
+      {waiting ? (
+        <div className="login-actions">
+          {/* Le navigateur a pu être fermé par erreur : on peut le rouvrir (nouvelle demande). */}
+          <button className="submit" type="button" onClick={() => { void start(); }}>
+            {t('ui.account.login.reopen')}
+          </button>
+          <button className="secondary" type="button" onClick={cancel}>
+            {t('ui.account.login.cancel')}
           </button>
         </div>
-        <span className="input-hint">{t('ui.account.login.server', { url: serverUrl })}</span>
-      </form>
+      ) : (
+        <button className="submit" type="button" onClick={() => { void start(); }}>
+          {t('ui.account.login.submit')}
+        </button>
+      )}
+
+      {/* Pas encore de compte : lien vers l'inscription sur le site. */}
+      <p className="switch">
+        <button type="button" className="link" onClick={() => openAccountPage(siteUrl, 'register')}>
+          {t('ui.account.login.register')}
+        </button>
+      </p>
+      <p className="server-hint">{t('ui.account.login.server', { url: siteUrl })}</p>
     </section>
   );
 }
 
 export default function Account() {
   const { account, setAccount } = useApp();
-  const [skin, setSkin] = useState<SkinSource | null>(null);
+  /** Skin du profil actif (null = skin par défaut), partagé avec la barre du haut et l'accueil. */
+  const skin = useAccountSkin();
+  /** true pendant une action (choix de profil, déconnexion). */
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const profileId = account?.profile?.id ?? null;
 
-  useEffect(() => {
-    setSkin(null);
-    if (!profileId) return;
-    let cancelled = false;
-    invoke<AccountSkin | null>('get_account_skin')
-      .then((result) => {
-        if (!cancelled && result) setSkin({ src: result.data_url, slim: result.slim });
-      })
-      .catch((skinError: unknown) => console.error('Impossible de récupérer le skin :', skinError));
-    return () => {
-      cancelled = true;
-    };
-  }, [profileId]);
-
+  /** Exécute une commande Rust qui renvoie l'état du compte, et met à jour l'état global. */
   const run = async (command: string, args?: Record<string, unknown>) => {
     if (busy) return;
     setBusy(true);
@@ -132,114 +140,106 @@ export default function Account() {
     }
   };
 
+  // En-tête commun aux trois affichages : grand titre en Didone, texte d'appui dans la quatrième colonne.
   const header = (
-    <header className="account-header">
-      <div>
-        <span className="account-eyebrow">{t('ui.account.eyebrow')}</span>
-        <h1>{t('ui.account.title')}</h1>
+    <header className="masthead">
+      <h1 className="title">{t('ui.account.title')}</h1>
+      <div className="masthead-side">
+        <p className="small-caps">{t('ui.account.eyebrow')}</p>
         <p>{t('ui.account.description')}</p>
       </div>
     </header>
   );
 
+  // 1) Compte pas encore chargé.
   if (!account) return <div id="account">{header}</div>;
 
+  // 2) Déconnecté : joueur éteint à gauche, formulaire de connexion à droite.
   if (!account.logged_in) {
     return (
       <div id="account">
         {header}
-        <div className="account-layout account-layout--single">
-          <LoginForm serverUrl={account.server_url} onLoggedIn={(next) => { setError(null); setAccount(next); }} />
+        <div className="account-stage">
+          <div className="account-figure">
+            <SkinViewer muted />
+          </div>
+          <WebLogin siteUrl={account.site_url} />
         </div>
       </div>
     );
   }
 
+  // 3) Connecté.
   const active = account.profile;
+  // Aucun profil choisi alors qu'il en existe : le joueur doit en sélectionner un.
   const needsChoice = !active && account.profiles.length > 0;
 
   return (
     <div id="account">
       {header}
 
-      <div className="account-layout">
-        <aside className="account-list-panel">
-          <div className="account-list-heading">
-            <div>
-              <h2>{t('ui.account.list.title')}</h2>
-              <p>{t('ui.account.list.count', { count: account.profiles.length })}</p>
-            </div>
-            <span className="account-count">{account.profiles.length}</span>
-          </div>
+      {/* Titre de section, comme « Mon profil » sur le tableau de bord de l'IDP. */}
+      <div className="section-head">
+        <h2>{t('ui.account.list.title')}</h2>
+        <span className="small-caps">{t('ui.account.list.count', { count: account.profiles.length })}</span>
+      </div>
 
-          {needsChoice && <p className="account-list-note account-list-note--top">{t('ui.account.list.pick')}</p>}
+      <section className="profile" aria-labelledby="account-details-title">
+        {/* ===== Gauche : le joueur en 3D sous son halo ===== */}
+        <div className="account-figure">
+          <SkinViewer skin={skin} muted={!active} />
+          <p className="caption">{t('ui.account.skin.overview')}</p>
+        </div>
 
-          <div className="account-list">
+        {/* ===== Droite : profil actif, UUID, liste des profils, actions ===== */}
+        <div className="profile-body">
+          <p className="small-caps eyebrow">{t('ui.account.details.eyebrow')}</p>
+          <h2 id="account-details-title">{active?.name ?? t('ui.account.details.none')}</h2>
+          {active && <span className="badge ok">{t('ui.account.list.active')}</span>}
+          {/* UUID du profil (utile pour le support / les admins du serveur). */}
+          {active && <p className="uuid" title={t('ui.account.details.uuid')}>{active.id}</p>}
+
+          {needsChoice && <p className="hint">{t('ui.account.list.pick')}</p>}
+
+          {/* Liste des profils : une ligne par profil, séparées par des filets. */}
+          <ul className="profiles">
             {account.profiles.map((profile) => {
               const isActive = profile.id === active?.id;
               return (
-                <button
-                  className={`account-item${isActive ? ' is-active' : ''}`}
-                  key={profile.id}
-                  onClick={() => { if (!isActive) void run('select_profile', { profileId: profile.id }); }}
-                  disabled={busy || (!!active && !isActive)}
-                  type="button"
-                  aria-pressed={isActive}
-                >
-                  <span className="account-avatar">{profile.name.charAt(0).toUpperCase()}</span>
-                  <span className="account-item-copy">
-                    <span className="account-item-name">{profile.name}</span>
-                    <span className="account-item-type">
-                      {isActive ? t('ui.account.details.online') : needsChoice ? t('ui.account.list.choose') : ''}
+                <li key={profile.id}>
+                  {/* Un clic lie ce profil au jeton. Une fois un profil choisi, les autres sont
+                      désactivés : le protocole impose de se reconnecter pour en changer. */}
+                  <button
+                    className={`profile-row${isActive ? ' is-active' : ''}`}
+                    onClick={() => { if (!isActive) void run('select_profile', { profileId: profile.id }); }}
+                    disabled={busy || (!!active && !isActive)}
+                    type="button"
+                    aria-pressed={isActive}
+                  >
+                    <span className="profile-name">{profile.name}</span>
+                    <span className="small-caps">
+                      {isActive ? t('ui.account.list.active') : needsChoice ? t('ui.account.list.choose') : ''}
                     </span>
-                  </span>
-                  {isActive && <span className="account-active-dot" aria-label={t('ui.account.list.active')} />}
-                </button>
+                  </button>
+                </li>
               );
             })}
-          </div>
-
-          <p className="account-list-note">
+          </ul>
+          <p className="muted note">
             {account.profiles.length === 0 ? t('ui.account.list.empty') : t('ui.account.list.note')}
           </p>
-        </aside>
 
-        <section className="account-details" aria-labelledby="account-details-title">
-          <div className="account-details-heading">
-            <div>
-              <span className="account-eyebrow">{t('ui.account.details.eyebrow')}</span>
-              <h2 id="account-details-title">{active?.name ?? t('ui.account.details.none')}</h2>
-            </div>
-            {active && <span className="active-account-badge"><span />{t('ui.account.list.active')}</span>}
+          {error && <p className="msg error" role="alert">{error}</p>}
+          <div className="row actions">
+            <button type="button" className="secondary" onClick={() => openAccountPage(account.site_url)}>
+              {t('ui.account.details.manage')}
+            </button>
+            <button type="button" onClick={() => void run('logout')} disabled={busy}>
+              {t('ui.account.details.logout')}
+            </button>
           </div>
-
-          <div className="account-profile-content">
-            <div className="skin-preview">
-              <SkinViewer skin={skin} />
-              <p>{t('ui.account.skin.overview')}</p>
-            </div>
-
-            <div className="account-form">
-              {active && (
-                <div className="form-group">
-                  <label>{t('ui.account.details.uuid')}</label>
-                  <code className="account-uuid">{active.id}</code>
-                </div>
-              )}
-              {error && <p className="account-error" role="alert">{error}</p>}
-              <div className="account-save-row">
-                <button type="button" className="link-button" onClick={() => openAccountPage(account.server_url)}>
-                  {t('ui.account.details.manage')}
-                </button>
-                <button className="action-button" onClick={() => void run('logout')} disabled={busy} type="button">
-                  {t('ui.account.details.logout')}
-                  <span aria-hidden="true">→</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
+        </div>
+      </section>
     </div>
   );
 }
