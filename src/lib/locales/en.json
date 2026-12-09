@@ -25,7 +25,11 @@
       "server": "Server",
       "players": "Players",
       "ping": "Ping",
-      "status": "Status"
+      "status": "Status",
+      "address": "Server address",
+      "loading": "Loading…",
+      "playersOnline": "players online",
+      "latency": "Latency"
     },
     "info": {
       "header": {
@@ -53,15 +57,13 @@
       "login": {
         "eyebrow": "SIGN IN",
         "title": "Heretic account",
-        "description": "Use your Heretic email address or player name and password.",
-        "identifier": "Email or player name",
-        "identifierPlaceholder": "player@example.com",
-        "password": "Password",
-        "submit": "Sign in",
-        "pending": "Signing in…",
+        "description": "The launcher opens the website in your browser: log in, then allow the launcher. Your password never goes through the launcher.",
+        "submit": "Log in with the website",
+        "waiting": "Log in in your browser, then click “Allow”. The launcher connects on its own afterwards.",
+        "reopen": "Reopen the browser",
+        "cancel": "Cancel",
         "register": "Create an account",
-        "forgot": "Forgot password?",
-        "server": "Authentication server: {{url}}"
+        "server": "Website: {{url}}"
       },
       "list": {
         "title": "My Profiles",
@@ -163,5 +165,18 @@
   "dynamic": {
     "version_label": "Version {{app.version}} (Build {{app.build}})",
     "welcome": "Welcome {{username}}"
+  },
+  "nav": {
+    "label": "Navigation",
+    "home": "Home",
+    "info": "About",
+    "browser": "Browser",
+    "settings": "Settings",
+    "website": "Website"
+  },
+  "window": {
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "close": "Close"
   }
 }

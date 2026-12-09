@@ -1,233 +1,126 @@
+/* ============================================================================
+   Fichier généré par Claude (Anthropic).
+   Commentaires détaillés ajoutés via Claude Code le 02/12/2026.
+   Refonte au style de Heretic IDP via Claude Code le 09/12/2026.
+   ============================================================================ */
+
+/* ==========================================================================
+   Styles de la page Paramètres (settings.tsx), calqués sur la zone « réglages »
+   du tableau de bord de l'IDP : sections sur deux colonnes, titres en Didone,
+   pas de cartes ni de cadres, seulement des filets. La mémoire vive est affichée
+   en très grand, et le curseur est réduit à un filet avec une poignée carrée.
+   ========================================================================== */
+
 #settings {
-    box-sizing: border-box;
-    min-height: 100%;
-    width: 100%;
-    padding: 44px clamp(20px, 5vw, 60px);
-    color: #fff;
-    font-family: "Rubik", sans-serif;
-    display: flex;
-    flex-direction: column;
-    gap: 28px;
-    animation: fadeIn 0.5s ease;
+    max-width: 84rem;
+    margin: 0 auto;
+    padding: 0 1rem 4rem;
+    animation: fadeIn 0.6s ease;
 }
 
-@keyframes fadeIn {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-.settings-header h1 {
-    margin: 0 0 8px;
-    font-size: 2.2rem;
-    font-weight: 700;
-    letter-spacing: 1px;
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
-}
-
-.settings-header > p:last-child {
-    margin: 0;
-    color: rgba(255, 255, 255, 0.6);
-    font-size: 1rem;
-}
-
-.settings-eyebrow {
-    margin: 0 0 8px;
-    color: #d78a8a;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-}
-
-.settings-content {
+/* Grille de quatre colonnes ; chaque section en prend deux. */
+.settings {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
-    width: 100%;
+    grid-template-columns: repeat(4, 1fr);
+    row-gap: 3.5rem;
+    padding-top: 2.5rem;
+    border-top: 1px solid var(--hair-strong);
 }
-
-.settings-group {
-    box-sizing: border-box;
+.settings section {
+    grid-column: span 2;
+    display: grid;
+    align-content: start;
+    gap: 1rem;
     min-width: 0;
-    padding: 26px;
-    border: 1px solid var(--border-glass, rgba(255, 255, 255, 0.1));
-    border-radius: 18px;
-    background: var(--bg-glass, rgba(18, 18, 18, 0.6));
-    backdrop-filter: blur(15px);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    padding: 0 2rem 0 1rem;
 }
+.settings h2 { font-size: 2rem; }
+.settings .row { margin-top: 0.4rem; }
+/* Les boutons d'une section ne s'étirent pas sur toute la largeur de la grille. */
+.settings section > button { justify-self: start; }
 
-.settings-mods-group { grid-column: 1 / -1; }
+/* Section des mods : sur toute la largeur, avec le nombre de mods à côté du titre. */
+.settings .mods { grid-column: 1 / -1; }
+.settings .mods h2 { display: flex; align-items: baseline; gap: 1rem; }
+.settings .mods .count { color: var(--grey); }
 
-.settings-item {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
+/* --- Mémoire vive : valeur en Didone géante, comme les chiffres de l'IDP --- */
+.ram-value {
+    font-family: var(--didone);
+    font-size: clamp(3.5rem, 7vw, 5.5rem);
+    line-height: 0.95;
 }
+.ram-value span { color: var(--grey); font-size: 0.4em; }
 
-.settings-heading {
+/* Curseur : un filet ; `appearance: none` retire le style natif pour le redessiner. */
+input[type="range"] {
+    appearance: none;
+    width: 100%;
+    height: 1px;
+    margin: 0.8rem 0 0.2rem;
+    outline: none;
+    background: var(--hair-strong);
+    cursor: pointer;
+}
+/* La poignée : un petit carré blanc qui brille (préfixe -webkit- pour WebView2/Chromium). */
+input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    width: 0.8rem;
+    height: 0.8rem;
+    border: 0;
+    border-radius: 0;
+    background: var(--white);
+    box-shadow: 0 0 0.8rem rgba(255, 255, 255, 0.45);
+    cursor: pointer;
+}
+input[type="range"]:disabled { opacity: 0.5; cursor: progress; }
+input[type="range"]:focus-visible { outline: 1px solid var(--white); outline-offset: 8px; }
+
+/* Étiquettes « 2 GB » / « 16 GB » sous le curseur. */
+.range-labels {
     display: flex;
-    align-items: flex-start;
     justify-content: space-between;
-    gap: 16px;
+    color: var(--dim);
 }
 
-.settings-heading h2 {
-    margin: 0;
-    color: var(--text-primary, #fff);
-    font-size: 1.08rem;
-    font-weight: 600;
-}
-
-.settings-description {
-    margin: 8px 0 0;
-    color: rgba(255, 255, 255, 0.48);
-    font-size: 0.85rem;
-    line-height: 1.6;
-}
-
-.settings-value-badge {
-    flex: 0 0 auto;
-    min-width: 48px;
-    padding: 7px 12px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #af4c4c 0%, #8e3838 100%);
-    font-size: 0.85rem;
-    font-weight: 700;
-    text-align: center;
-}
-
+/* Chemin du dossier d'installation : chasse fixe soulignée d'un filet, tronquée avec « … » si trop longue. */
 .settings-path {
     overflow: hidden;
-    padding: 12px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 9px;
-    background: rgba(0, 0, 0, 0.2);
-    color: rgba(255, 255, 255, 0.78);
-    font-size: 0.88rem;
+    padding-bottom: 0.55rem;
+    border-bottom: 1px solid var(--hair-strong);
+    font-family: var(--mono);
+    font-size: 0.85rem;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.settings-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-.settings-input,
-.settings-select {
-    box-sizing: border-box;
-    width: 100%;
-    padding: 12px 16px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 8px;
-    outline: none;
-    background: rgba(0, 0, 0, 0.2);
-    color: #fff;
-    font-family: inherit;
-    font-size: 1rem;
-    transition: all 0.3s ease;
-}
-
-.settings-select:focus {
-    border-color: #8e3838;
-    background: rgba(0, 0, 0, 0.4);
-    box-shadow: 0 0 10px rgba(142, 56, 56, 0.2);
-}
-
-.settings-select option { background: #1a1a1a; color: #fff; }
-
-.settings-action-button,
-.settings-secondary-button,
-.mod-remove-button {
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 8px;
-    padding: 10px 14px;
-    color: #fff;
-    font: inherit;
-    cursor: pointer;
-    transition: opacity 0.2s ease, background 0.2s ease;
-}
-
-.settings-action-button {
-    align-self: flex-start;
-    background: linear-gradient(135deg, #af4c4c 0%, #8e3838 100%);
-}
-
-.settings-secondary-button,
-.mod-remove-button { background: rgba(255, 255, 255, 0.06); }
-
-.settings-secondary-button { color: rgba(255, 255, 255, 0.8); }
-.mod-remove-button { flex: 0 0 auto; padding: 7px 10px; color: #e6a3a3; }
-
-.settings-action-button:disabled,
-.settings-secondary-button:disabled,
-.mod-remove-button:disabled { opacity: 0.55; cursor: wait; }
-
-input[type="range"] {
-    appearance: none;
-    width: 100%;
-    height: 6px;
-    border-radius: 10px;
-    outline: none;
-    background: rgba(255, 255, 255, 0.1);
-    cursor: pointer;
-}
-
-input[type="range"]::-webkit-slider-thumb {
-    appearance: none;
-    width: 22px;
-    height: 22px;
-    border: 2px solid rgba(175, 76, 76, 0.5);
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 0 15px rgba(0, 0, 0, 0.6);
-    cursor: pointer;
-}
-
-.range-labels {
-    display: flex;
-    justify-content: space-between;
-    margin-top: -8px;
-    color: rgba(255, 255, 255, 0.35);
-    font-size: 0.75rem;
-}
-
+/* --- Liste des mods : des lignes séparées par des filets, défilement si elle est longue --- */
 .mods-list {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-    max-height: 320px;
-    margin: 0;
-    padding: 0;
+    max-height: 22rem;
+    margin-top: 0.5rem;
     overflow-y: auto;
+    border-top: 1px solid var(--hair-strong);
     list-style: none;
 }
-
 .mod-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    padding: 12px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
-    background: rgba(0, 0, 0, 0.16);
+    gap: 1rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--hair);
 }
+.mod-details { display: flex; min-width: 0; flex-direction: column; gap: 0.15rem; }
+.mod-name { overflow: hidden; font-size: 0.9rem; text-overflow: ellipsis; white-space: nowrap; }
+.mod-meta { color: var(--dim); font-size: 0.75rem; }
+.mods-empty { padding: 0.9rem 0; }
 
-.mod-details { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
-.mod-name { overflow: hidden; color: rgba(255, 255, 255, 0.92); text-overflow: ellipsis; white-space: nowrap; }
-.mod-meta,
-.mods-empty { color: rgba(255, 255, 255, 0.48); font-size: 0.78rem; }
+/* Message de résultat en bas de page. */
+.settings-msg { margin-top: 2.5rem; padding-left: 1rem; }
 
-.settings-status,
-.settings-error { margin: 0; font-size: 0.88rem; }
-.settings-status { color: #a9ddb4; }
-.settings-error { color: #ff9a9a; overflow-wrap: anywhere; }
-
-@media (max-width: 760px) {
-    .settings-content { grid-template-columns: minmax(0, 1fr); }
-    .settings-mods-group { grid-column: auto; }
-    .settings-group { padding: 20px; }
+/* --- Fenêtre étroite : une seule colonne --- */
+@media (max-width: 700px) {
+    #settings { padding: 0 0.5rem 3rem; }
+    .settings { grid-template-columns: 1fr; row-gap: 3rem; }
+    .settings section, .settings .mods { grid-column: 1; padding: 0 0.75rem; }
 }

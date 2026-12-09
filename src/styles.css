@@ -1,249 +1,483 @@
-@import url('https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300..900;1,300..900&display=swap');
+/* ============================================================================
+   Fichier généré par Claude (Anthropic).
+   Commentaires détaillés ajoutés via Claude Code le 02/12/2026.
+   Refonte au style de Heretic IDP via Claude Code le 09/12/2026.
+   ============================================================================ */
 
+/* ==========================================================================
+   Styles globaux du launcher (chargés par layout.tsx), au même style que le site
+   Heretic IDP : « un musée la nuit ». Fond noir profond, texte blanc cassé, grands
+   titres en serif à fort contraste (Didone), petites capitales espacées, filets fins,
+   aucun coin arrondi, et un halo lumineux derrière le joueur 3D.
+
+   Contient : variables (jetons), bases typographiques, boutons et champs communs,
+   structure de la fenêtre (barre du haut, contenu, pied de page), halo du joueur,
+   et blocs partagés par plusieurs pages (masthead, titres de section…).
+   Rappel : dans une appli React/Vite, TOUT le CSS importé est global ; les styles
+   de chaque page sont « isolés » uniquement parce qu'ils ciblent un id (#home, #settings…).
+   ========================================================================== */
+
+/* Variables CSS réutilisables partout avec var(--nom), identiques à celles de l'IDP.
+   Les polices sont des polices système (aucun téléchargement : le launcher marche hors ligne). */
 :root {
-    --bg-dark: rgba(6, 6, 6, 0.85);
-    --bg-glass: rgba(18, 18, 18, 0.6);
-    --border-glass: rgba(255, 255, 255, 0.1);
-    --accent-color: #3f51b5;
-    --text-primary: #ffffff;
-    --text-secondary: #b3b3b3;
+    --black: #000;
+    --white: #f2efe9;          /* blanc cassé, plus doux qu'un blanc pur */
+    --grey: #9a968f;           /* texte secondaire */
+    --dim: #5f5c57;            /* texte tertiaire (notes, mentions) */
+    --hair: rgba(255, 255, 255, 0.09);         /* filet discret */
+    --hair-strong: rgba(255, 255, 255, 0.22);  /* filet marqué (soulignement des champs) */
+    --ok: #a3dcb7;
+    --error: #ff8a78;
+
+    /* Didone = serif à fort contraste (Bodoni, Didot) ; repli sur Times New Roman sous Windows. */
+    --didone: "Bodoni MT", "Bodoni 72", Didot, "Didot LT STD", "Bodoni Moda", "Libre Bodoni", "Times New Roman", serif;
+    --sans: "Helvetica Neue", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+    color-scheme: dark;
 }
 
-::-webkit-scrollbar {
-    width: 6px;
-}
+/* --- Barre de défilement : un simple filet (navigateurs basés sur Chromium/WebView2) --- */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--hair-strong); }
+::-webkit-scrollbar-thumb:hover { background: var(--grey); }
 
-::-webkit-scrollbar-track {
-    background: rgba(0, 0, 0, 0.1);
-}
-
-::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: 10px;
-    transition: background 0.3s ease;
-}
-
-::-webkit-scrollbar-thumb:hover {
-    background: rgba(175, 76, 76, 0.6);
-}
-
-* {
+/* Remise à zéro : pas de marges par défaut, et `border-box` = le padding et la bordure sont inclus dans la largeur. */
+*, *::before, *::after {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
 }
 
+/* Le fond du body est transparent : c'est #window qui dessine le fond (pour avoir des coins arrondis). */
 body {
     height: 100vh;
     width: 100vw;
     background-color: transparent;
     overflow: hidden;
-    font-family: "Rubik", sans-serif;
+    color: var(--white);
+    font-family: var(--sans);
+    font-size: 0.95rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
 }
 
+/* --- Typographie de base (comme l'IDP) --- */
+/* h1/h2 en Didone ; h3 en petites capitales grises. */
+h1, h2, h3, h4 { font-weight: 400; line-height: 1.05; }
+h1, h2 { font-family: var(--didone); }
+h3 { font-size: 0.72rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--grey); }
+
+a { color: var(--white); text-underline-offset: 4px; text-decoration-thickness: 1px; }
+a:hover { color: #fff; }
+
+/* Contour visible seulement à la navigation clavier. */
+:focus-visible { outline: 1px solid var(--white); outline-offset: 4px; }
+
+/* Petites capitales espacées : la « voix » des étiquettes dans tout le launcher. */
+.small-caps {
+    font-size: 0.68rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+}
+
+.muted { color: var(--grey); font-size: 0.8rem; }
+
+/* Message de résultat sous un formulaire : vert si succès, orangé si erreur. */
+.msg { margin: 0.7rem 0 0; font-size: 0.85rem; overflow-wrap: anywhere; }
+.msg.ok { color: var(--ok); }
+.msg.error { color: var(--error); }
+
+/* Étiquette encadrée en petites capitales (ex. « Actif »). */
+.badge {
+    display: inline-block;
+    padding: 0.15rem 0.6rem;
+    border: 1px solid currentColor;
+    font-size: 0.62rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+.badge.ok { color: var(--ok); }
+
+/* ==========================================================================
+   Contrôles de formulaire : champs soulignés, boutons au contour fin
+   ========================================================================== */
+
+/* Étiquette d'un champ : petites capitales grises, le champ est placé dessous. */
+label {
+    display: block;
+    color: var(--grey);
+    font-size: 0.68rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+
+/* Champs de saisie et listes déroulantes : un simple trait sous le texte, rien d'autre. */
+input[type="email"], input[type="password"], input[type="text"], select {
+    display: block;
+    width: 100%;
+    margin-top: 0.3rem;
+    padding: 0.55rem 0;
+    border: 0;
+    border-bottom: 1px solid var(--hair-strong);
+    border-radius: 0;
+    outline: none;
+    background: transparent;
+    color: var(--white);
+    font: inherit;
+    font-size: 1rem;
+    letter-spacing: 0;
+    text-transform: none;
+}
+input[type="email"]:focus, input[type="password"]:focus, input[type="text"]:focus, select:focus {
+    border-bottom-color: var(--white);
+}
+input::placeholder { color: var(--dim); }
+select { cursor: pointer; }
+select:disabled { color: var(--grey); cursor: not-allowed; }
+/* Options de la liste déroulante : dessinées par le système, on force un fond noir. */
+select option { background: var(--black); color: var(--white); }
+
+/* Bouton par défaut : contour blanc, texte en petites capitales ; il s'inverse (fond blanc) au survol. */
+button {
+    padding: 0.8rem 1.4rem;
+    border: 1px solid var(--white);
+    border-radius: 0;
+    background: transparent;
+    color: var(--white);
+    font: inherit;
+    font-size: 0.7rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+}
+button:hover:not(:disabled) { background: var(--white); color: var(--black); }
+button:disabled { opacity: 0.5; cursor: progress; }
+
+/* Variante secondaire : contour plus discret, qui se renforce au survol. */
+button.secondary { border-color: var(--hair-strong); }
+button.secondary:hover:not(:disabled) { border-color: var(--white); }
+
+/* Bouton qui ressemble à un lien gris souligné (ex. « Mot de passe oublié ? »). */
+button.link {
+    padding: 0;
+    border: 0;
+    color: var(--grey);
+    font-size: 0.8rem;
+    letter-spacing: 0;
+    text-transform: none;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-thickness: 1px;
+}
+button.link:hover:not(:disabled) { background: none; color: var(--white); }
+
+/* Ligne de boutons qui passe à la ligne si la place manque. */
+.row { display: flex; flex-wrap: wrap; gap: 0.8rem 1rem; align-items: center; }
+
+/* ==========================================================================
+   Structure de la fenêtre
+   ========================================================================== */
+
+/* Conteneur principal de la fenêtre : barre du haut, contenu, pied de page empilés. */
 #window {
     height: 100vh;
     width: 100vw;
-    background-image: url(/assets/img/background.jpg);
-    background-repeat: no-repeat;
-    background-size: cover;
-    background-position: center;
+    background: var(--black);
     overflow: hidden;
-    display: grid;
-    grid-template-columns: 80px 1fr;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--hair);
     border-radius: 8px;
     transition: border-radius 0.2s ease;
 }
 
+/* Fenêtre agrandie : plus de coins arrondis ni de bordure (classe ajoutée par layout.tsx). */
 #window.maximized {
+    border: 0;
     border-radius: 0;
 }
 
-#nav {
-    height: 100%;
-    background-color: var(--bg-dark);
-    backdrop-filter: blur(10px);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 20px 0;
-    border-right: 1px solid var(--border-glass);
-}
-
-#nav div {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 15px;
-}
-
-#page {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-
-#bar {
+/* --- Barre du haut (remplace la barre de titre Windows) ---
+   Comme la navigation de l'IDP : quatre colonnes égales, un groupe de liens par colonne.
+   Les zones vides portent l'attribut data-tauri-drag-region : on y attrape la fenêtre pour la déplacer. */
+.topnav {
     position: relative;
-    height: 60px;
-    background-color: var(--bg-glass);
-    backdrop-filter: blur(10px);
-    display: flex;
+    z-index: 3;
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
     align-items: center;
-    justify-content: space-between;
-    padding: 0 20px;
-    border-bottom: 1px solid var(--border-glass);
+    padding: 0.9rem 0.5rem 0.9rem 0.5rem;
 }
 
-.titlebar-drag-region {
-    flex: 1;
-    align-self: stretch;
-    min-width: 12px;
-    -webkit-app-region: drag;
-}
-
-#player {
+/* Un groupe de liens (une colonne). */
+.navcol {
     display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 1.6rem;
+    min-width: 0;
+    padding-left: 1rem;
+}
+
+/* Liens de navigation : petites capitales grises, blanches au survol et sur la page active. */
+.topnav a {
+    padding: 0.3rem 0;
+    color: var(--grey);
+    font-size: 0.68rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    text-decoration: none;
+    -webkit-user-drag: none;
+}
+.topnav a:hover, .topnav a[aria-current="page"] { color: var(--white); }
+
+/* « Heretic » en haut à gauche : la marque de l'IDP, petites capitales blanches très espacées. */
+.topnav .mark {
+    color: var(--white);
+    font-size: 0.7rem;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    cursor: default;
+}
+
+/* Le joueur connecté, en haut à droite : son visage et son pseudo, liés à la page Compte.
+   La marge à droite le sépare des boutons de la fenêtre. */
+.topnav .player {
+    display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: 0.8rem;
+    min-width: 0;
+    margin-right: 1.2rem;
+    color: var(--white);
 }
-
-#player img {
-    height: 35px;
-    width: 35px;
-    border-radius: 4px;
-    object-fit: cover;
+.player .name {
+    overflow: hidden;
+    padding-bottom: 1px;
+    border-bottom: 1px solid transparent;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
+.player:hover .name, .player[aria-current="page"] .name { border-bottom-color: var(--white); }
 
-#player h1 {
-    color: var(--text-primary);
-    font-size: 1.1rem;
-    font-weight: 500;
+/* Visage 2D tiré du skin : on affiche la zone 8×8 du visage, agrandie sans lissage (pixelated).
+   --px = taille d'un pixel du skin ; la texture 64×64 est décalée pour ne montrer que le visage. */
+.face2d {
+    --px: 0.2rem;
+    position: relative;
+    flex: none;
+    width: calc(var(--px) * 8);
+    height: calc(var(--px) * 8);
+    background: var(--skin) no-repeat calc(var(--px) * -8) calc(var(--px) * -8) / calc(var(--px) * 64) auto;
+    image-rendering: pixelated;
+    box-shadow: 0 0 0 1px var(--hair-strong), 0 0 0.9rem rgba(255, 255, 255, 0.25);
 }
-
-#reseaux {
-    display: flex;
-    align-items: center;
-    gap: 15px;
+/* Seconde couche du visage (chapeau, lunettes…), située ailleurs dans la texture. */
+.face2d .hat {
     position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 1;
+    inset: 0;
+    background: inherit;
+    background-position: calc(var(--px) * -40) calc(var(--px) * -8);
+    box-shadow: none;
 }
 
-#reseaux a {
-    -webkit-app-region: no-drag;
-    display: flex;
-    transition: transform 0.2s ease;
-}
-
-#reseaux a:hover {
-    transform: translateY(-2px);
-}
-
-#reseaux a img {
-    height: 18px;
-    filter: brightness(0.9);
-}
-
-#gestion {
-    display: flex;
+/* Boutons réduire / agrandir / fermer, alignés à droite de la dernière colonne. */
+/* Le tout reste sur une ligne (nowrap) : un pseudo trop long est tronqué avec « … ». */
+.window-controls {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
     align-items: center;
-    gap: 12px;
-    -webkit-app-region: no-drag;
+    gap: 0.2rem;
+    padding-right: 0.5rem;
 }
-
-#gestion button {
-    background: none;
-    border: none;
-    cursor: pointer;
-    -webkit-app-region: no-drag;
+.window-controls button {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    color: var(--grey);
 }
+.window-controls button:hover:not(:disabled) { background: none; color: var(--white); }
+/* Fermer : seule touche de couleur, comme une alerte. */
+.window-controls .close:hover:not(:disabled) { color: var(--error); }
+.window-controls svg { width: 0.75rem; height: 0.75rem; }
 
-#gestion img {
-    -webkit-app-region: no-drag;
-    width: 18px;
-    height: 18px;
-    cursor: pointer;
-    opacity: 0.7;
-    transition: opacity 0.2s, transform 0.2s;
-}
-
-#gestion img:hover {
-    opacity: 1;
-    transform: scale(1.1);
-}
-
-.button {
-    appearance: none;
-    -webkit-appearance: none;
-    background-color: var(--bg-glass);
-    border: 1px solid var(--border-glass);
-    width: 50px;
-    height: 50px;
-    border-radius: 12px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.button:hover {
-    background-color: rgba(255, 255, 255, 0.1);
-    transform: translateX(2px);
-    border-color: rgba(255, 255, 255, 0.3);
-}
-
-.button img {
-    width: 24px;
-    height: 24px;
-    opacity: 0.7;
-    transition: opacity 0.2s;
-}
-
-.button:hover img, .button.active img {
-    opacity: 1;
-}
-
-.button.active {
-    background-color: rgba(255, 255, 255, 0.15);
-    border-color: rgba(255, 255, 255, 0.4);
-    box-shadow: 0 0 15px rgba(255, 255, 255, 0.05);
-}
-
+/* Zone où s'affiche la page courante (<Outlet />), avec défilement vertical. */
 #view-port {
+    position: relative;
     flex: 1;
     width: 100%;
     overflow-y: auto;
-    background-color: rgba(0, 0, 0, 0.2);
+    overflow-x: hidden;
 }
 
+/* --- Pied de page : un filet, du texte atténué, les liens sociaux en petites capitales --- */
 #footer {
-    height: 45px;
-    width: 100%;
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    align-items: baseline;
+    padding: 0.8rem 0.5rem;
+    border-top: 1px solid var(--hair);
+    color: var(--dim);
+    font-size: 0.72rem;
+}
+#footer p { padding-left: 1rem; }
+#footer .legal { grid-column: span 2; }
+#footer .social {
+    grid-column: span 2;
     display: flex;
-    justify-content: space-around;
-    align-items: center;
-    background-image: url(/assets/img/bedrock.png);
-    background-size: 100px;
-    background-position: center;
-    position: relative;
-    border-top: 1px solid rgba(0, 0, 0, 0.5);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.3rem 1.2rem;
+    padding-right: 1rem;
+}
+#footer .social a {
+    color: var(--dim);
+    font-size: 0.62rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    text-decoration: none;
+}
+#footer .social a:hover { color: var(--white); }
+
+/* Apparition douce des pages (un seul fadeIn pour tout le launcher). */
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
-#footer::before {
+/* ==========================================================================
+   Le joueur 3D et son halo (composant SkinViewer)
+   --u = unité de base : toute la scène (halo, joueur) est proportionnelle à --u,
+   il suffit donc de la changer pour agrandir ou réduire l'ensemble.
+   ========================================================================== */
+.haloed {
+    --u: 12px;
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: calc(var(--u) * 30);
+    height: calc(var(--u) * 32);
+}
+
+/* L'anneau de lumière, centré un peu au-dessus des épaules. Trois ombres blanches font la lueur. */
+.halo {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(var(--u) * 21);
+    aspect-ratio: 1;
+    border: calc(var(--u) * 0.28) solid #fff;
+    border-radius: 50%;
+    transform: translate(-50%, calc(-50% - var(--u) * 3.5));
+    box-shadow:
+        0 0 calc(var(--u) * 1) rgba(255, 255, 255, 0.9),
+        0 0 calc(var(--u) * 4) rgba(255, 255, 255, 0.35),
+        inset 0 0 calc(var(--u) * 1) rgba(255, 255, 255, 0.7);
+}
+
+/* Le corps se fond dans le noir vers la taille. Un voile noir plutôt qu'un masque de transparence :
+   le halo, derrière, doit rester caché par le corps et non apparaître à travers. */
+.figure {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+.figure::after {
     content: "";
     position: absolute;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background-color: rgba(0, 0, 0, 0.4);
+    inset: 0;
     pointer-events: none;
+    background: linear-gradient(to bottom, transparent 58%, var(--black) 92%);
 }
 
-#footer p {
+/* Le cadre du rendu WebGL remplit toute la scène ; un peu plus de contraste pour l'effet « bronze ». */
+.skin-canvas-frame {
+    width: 100%;
+    height: 100%;
+}
+.skin-canvas-frame canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    filter: contrast(1.1);
+}
+
+/* Joueur « éteint » (personne de connecté) : corps sombre et halo pâle. */
+.placeholder .figure { filter: brightness(0.4) grayscale(0.5); }
+.placeholder .halo { opacity: 0.35; }
+
+/* ==========================================================================
+   Blocs partagés par plusieurs pages
+   ========================================================================== */
+
+/* Grand titre en Didone, ombré pour rester lisible par-dessus le halo. */
+.title {
     position: relative;
-    color: var(--text-secondary);
-    font-size: 0.8rem;
-    z-index: 1;
+    z-index: 2;
+    font-family: var(--didone);
+    font-size: clamp(3.4rem, 9vw, 8.5rem);
+    font-weight: 400;
+    line-height: 0.88;
+    letter-spacing: -0.01em;
+    color: var(--white);
+    text-shadow: 0 0.04em 0.4em rgba(0, 0, 0, 0.55);
+    overflow-wrap: anywhere;
+}
+
+/* En-tête de page (Compte, Paramètres, Infos) : grand titre sur trois colonnes, texte d'appui sur la quatrième. */
+.masthead {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    align-items: end;
+    padding: 2.5rem 0 2.5rem;
+}
+.masthead .title { grid-column: 1 / 4; padding-left: 1rem; }
+.masthead-side { grid-column: 4; padding: 0 1rem 0.6rem; }
+.masthead-side .small-caps { color: var(--grey); }
+.masthead-side p:last-child { margin-top: 0.5rem; color: var(--grey); font-size: 0.85rem; }
+
+/* Titre de section : Didone à gauche, petites capitales à droite, un filet dessous. */
+.section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0 1rem 1rem;
+    border-bottom: 1px solid var(--hair-strong);
+}
+.section-head h2 { font-size: clamp(2rem, 4vw, 2.6rem); }
+.section-head .small-caps { color: var(--grey); }
+
+/* Masque un élément à l'écran tout en le laissant lisible par les lecteurs d'écran. */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* --- Fenêtre étroite : une seule colonne --- */
+@media (max-width: 700px) {
+    .topnav { grid-template-columns: 1fr 1fr; row-gap: 0.4rem; }
+    .navcol { padding-left: 0.5rem; column-gap: 1.1rem; }
+    #footer { grid-template-columns: 1fr; row-gap: 0.4rem; }
+    #footer .legal, #footer .social { grid-column: 1; justify-content: flex-start; padding-left: 0.5rem; }
+    #footer p { padding-left: 0.5rem; }
+    .masthead { grid-template-columns: 1fr; gap: 1rem; padding: 1.5rem 0; }
+    .masthead .title, .masthead-side { grid-column: 1; padding-left: 0.75rem; }
+}
+
+/* Le système demande moins d'animations : on coupe les transitions. */
+@media (prefers-reduced-motion: reduce) {
+    button, #window { transition: none; }
+    #view-port > * { animation: none !important; }
 }

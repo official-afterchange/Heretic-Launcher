@@ -1,16 +1,31 @@
+// ============================================================================
+//  Fichier généré par Claude (Anthropic).
+//  Commentaires détaillés ajoutés via Claude Code le 02/12/2026.
+//  Refonte au style de Heretic IDP via Claude Code le 09/12/2026.
+// ============================================================================
+
+// Page d'accueil (route /) : le joueur en 3D sous son halo et le nom du modpack en grand,
+// statut et choix du serveur, bouton « Jouer », progression de l'installation/lancement,
+// puis le serveur sélectionné (joueurs, latence) et ses actualités.
+
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+// `listen` permet de recevoir les événements envoyés par le backend Rust (`app.emit(...)`).
 import { listen } from '@tauri-apps/api/event';
 import { t } from '../lib/i18n';
 import { useServerStatus } from '../hooks/useServerStatus';
+import { useAccountSkin } from '../hooks/useAccountSkin';
+import SkinViewer from '../components/skinviewer';
 import './home.css';
 import { useApp, type PackServer } from '../context/AppContext';
 
+/** Contenu de l'événement « launch-progress » (structure `Progress` côté Rust). */
 type LaunchProgress = {
   step: string;
   message: string;
 };
 
+/** Actualité normalisée, prête à être affichée. */
 type NewsEntry = {
   title?: string;
   body?: string;
@@ -18,54 +33,78 @@ type NewsEntry = {
   url?: string;
 };
 
+/** Convertit une valeur inconnue en texte affichable (texte ou nombre), sinon `undefined`. */
 function displayText(value: unknown): string | undefined {
   return typeof value === 'string' || typeof value === 'number' ? String(value) : undefined;
 }
 
+/**
+ * Le format des news dans le manifest est libre. Cette fonction accepte plusieurs formes
+ * et les ramène toutes à une liste de `NewsEntry` :
+ * - un tableau d'objets ou de textes ;
+ * - un objet contenant le tableau dans `items`, `articles`, `news` ou `data` ;
+ * - un objet unique, ou un simple texte.
+ */
 function newsEntries(value: unknown): NewsEntry[] {
+  // Étape 1 : obtenir un tableau d'éléments bruts.
   const records = Array.isArray(value)
     ? value
     : value && typeof value === 'object'
       ? (() => {
           const container = value as Record<string, unknown>;
+          // `??` prend la première valeur qui n'est ni null ni undefined.
           const nested = container.items ?? container.articles ?? container.news ?? container.data;
           return Array.isArray(nested) ? nested : [value];
         })()
       : value == null ? [] : [value];
 
+  // Étape 2 : convertir chaque élément ; `flatMap` permet d'en ignorer certains (tableau vide).
   return records.flatMap((record): NewsEntry[] => {
+    // Simple texte → corps de la news.
     if (typeof record === 'string' || typeof record === 'number') {
       return [{ body: String(record) }];
     }
     if (!record || typeof record !== 'object') return [];
 
+    // Objet : on accepte plusieurs noms de champs possibles pour chaque information.
     const item = record as Record<string, unknown>;
     const title = displayText(item.title ?? item.name);
     const body = displayText(item.content ?? item.body ?? item.description ?? item.text ?? item.message);
     const date = displayText(item.date ?? item.published_at ?? item.publishedAt ?? item.created_at);
     const url = displayText(item.url ?? item.link);
+    // Une news sans titre ni contenu est ignorée.
     return title || body ? [{ title, body, date, url }] : [];
   });
 }
 
+/**
+ * Adresse « hôte:port » d'un serveur du manifest (même logique que `server_address` côté Rust) :
+ * ajoute le port par défaut si besoin et met les IPv6 entre crochets.
+ */
 function serverAddress(server: PackServer) {
   const address = server.address ?? server.ip;
   if (!address) return null;
   const port = server.port ?? 25565;
+  // IPv6 déjà entre crochets : garde le port s'il est présent.
   if (address.startsWith('[')) {
     const suffix = address.split(']').slice(1).join(']');
     return /^:\d+$/.test(suffix) ? address : `${address}:${port}`;
   }
   const colonCount = (address.match(/:/g) ?? []).length;
+  // IPv6 brute → crochets.
   if (colonCount > 1) return `[${address}]:${port}`;
+  // Déjà « hôte:port ».
   if (colonCount === 1 && /^.+:\d+$/.test(address)) return address;
   return `${address}:${port}`;
 }
 
 export default function Home() {
   const { instance, config, account, manifest, manifestError, updateConfig, refresh, refreshAccount } = useApp();
+  // --- Valeurs dérivées du manifest et de la config ---
   const servers = manifest?.modpack.servers ?? [];
+  // Serveur sélectionné : celui de la config, sinon le premier.
   const selectedServer = servers.find((server) => server.id === config?.selected_server_id) ?? servers[0];
+  // News du serveur, sinon news globales du manifest, sinon celles du modpack.
   const news = newsEntries(selectedServer?.news ?? manifest?.news ?? manifest?.modpack.news);
   const selectedServerAddress = (selectedServer && serverAddress(selectedServer))
     ?? manifest?.modpack.server_address
@@ -73,11 +112,19 @@ export default function Home() {
   const selectedMinecraftVersion = selectedServer?.minecraft?.version
     ?? manifest?.modpack.minecraft?.version
     ?? instance?.minecraft_version;
+  // Statut du serveur, rafraîchi toutes les 30 s.
   const { status, loading } = useServerStatus(selectedServerAddress);
+  // Skin du joueur connecté, affiché sous le halo.
+  const skin = useAccountSkin();
+  // --- État local de la page ---
+  /** true pendant l'installation / le lancement. */
   const [preparing, setPreparing] = useState(false);
+  /** true tant que Minecraft est ouvert. */
   const [gameRunning, setGameRunning] = useState(false);
+  /** Dernier message de progression à afficher. */
   const [preparationMessage, setPreparationMessage] = useState('');
 
+  // Écoute les messages de progression envoyés par le backend pendant le lancement.
   useEffect(() => {
     let cancelled = false;
     let unlisten: (() => void) | undefined;
@@ -87,6 +134,7 @@ export default function Home() {
       if (payload.step === 'started') setGameRunning(true);
       if (payload.step === 'stopped' || payload.step === 'error') setGameRunning(false);
     }).then((stopListening) => {
+      // `listen` est asynchrone : si la page a déjà été quittée entre-temps, on se désabonne tout de suite.
       if (cancelled) stopListening();
       else unlisten = stopListening;
     }).catch((error: unknown) => {
@@ -99,13 +147,16 @@ export default function Home() {
     };
   }, []);
 
+  /** Clic sur « Jouer » : demande au backend d'installer puis de lancer le jeu. */
   const handlePlayClick = async () => {
     if (preparing || gameRunning || !manifest) return;
 
     setPreparing(true);
     setPreparationMessage(t('ui.home.download.starting'));
     try {
+      // Vérification côté interface : un profil de jeu est requis.
       if (!account?.profile) throw new Error(t('ui.home.download.loginRequired'));
+      // Le backend renvoie dès que le jeu a démarré (il n'attend pas sa fermeture).
       await invoke('launch_instance', { serverId: selectedServer?.id ?? null });
       setPreparationMessage(t('ui.home.download.started'));
       setGameRunning(true);
@@ -119,6 +170,7 @@ export default function Home() {
     }
   };
 
+  /** Changement de serveur dans la liste déroulante : sauvegarde puis recharge le manifest/l'instance. */
   const handleServerChange = async (serverId: string) => {
     try {
       await updateConfig({ selected_server_id: serverId });
@@ -128,115 +180,126 @@ export default function Home() {
     }
   };
 
+  // Texte et classe de la pastille de statut du serveur.
+  const statusKey = loading ? 'searching' : status?.online ? 'online' : 'offline';
+  const statusText = loading ? t('ui.home.searching') : status?.online ? t('status.online') : t('status.offline');
+  // Nom affiché en grand sous le halo : celui du modpack, sinon celui du launcher.
+  const title = manifest?.modpack.name ?? t('app.name');
+
   return (
     <div id="home">
-      <div className="home-grid">
-        <div className="hero-section">
-          <div id="statut"><span className="status-dot"></span>
-          {loading ? (
-            <p>searching</p>
-          ) : status?.online ? (
-            <p>online</p>
-          ) : (
-            <p>offline</p>
-          )}
-          </div>
+      {/* ===== Scène principale, comme le haut de la page d'accueil de l'IDP :
+          le joueur sous son halo sur trois colonnes, le panneau de jeu sur la quatrième ===== */}
+      <div className="stage">
+        <div className="hero">
+          {/* Joueur éteint tant que personne n'est connecté. */}
+          <SkinViewer skin={skin} muted={!account?.profile} />
+          <h1 className="title">{title}</h1>
+        </div>
 
-          <div className="main-content">
-            <div className="logo-container">
-              <img src="./assets/img/logo.png" alt={manifest?.modpack.name ?? 'Modpack'} />
-            </div>
-
-            <div className="play-controls">
-              {servers.length > 0 && (
-                <label className="server-select-wrap">
-                  <span>{t('ui.home.chooseServer')}</span>
-                  <select
-                    className="server-select"
-                    value={selectedServer?.id ?? ''}
-                    onChange={(event) => { void handleServerChange(event.target.value); }}
-                    disabled={preparing || gameRunning}
-                    aria-label={t('ui.home.chooseServer')}
-                  >
-                    {servers.map((server) => (
-                      <option key={server.id} value={server.id}>
-                        {server.name || server.id}{(server.address ?? server.ip)
-                          ? ` · ${serverAddress(server)}`
-                          : ''}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <button className="play-button" onClick={handlePlayClick} disabled={preparing || gameRunning || !manifest}>
-                <img src="./assets/img/play.png" alt="" />
-                <b>
-                  <p>{preparing ? t('ui.home.download.preparing') : gameRunning ? t('ui.home.download.running') : t('ui.home.play')}</p>
-                </b>
-              </button>
-            </div>
-            {preparationMessage && (
-              <div className={`download-status${preparing ? ' is-active' : ''}`} role="status" aria-live="polite">
-                {preparing && <span className="download-spinner" aria-hidden="true" />}
-                <span>{preparationMessage}</span>
-              </div>
-            )}
-          </div>
-
-          <p id="message">
-            {manifest
-              ? `${manifest.modpack.name} ${manifest.modpack.version}${selectedMinecraftVersion ? ` · Minecraft ${selectedMinecraftVersion}` : ''}`
-              : manifestError ?? t('ui.home.download.preparing')}
+        <section className="panel" aria-label={t('ui.home.server')}>
+          {/* Statut du serveur (recherche / en ligne / hors ligne), en petites capitales. */}
+          <p className={`server-status small-caps is-${statusKey}`}>
+            <span className="status-dot" aria-hidden="true" />{statusText}
           </p>
-        </div>
 
-        <div className="sidebar-section">
-          <div className="info-card news-card">
-            <h3>{t('ui.home.news')}</h3>
-            <div className="news-items">
-              {news.length > 0 ? news.map((item, index) => (
-                <article className="news-item" key={`${item.date ?? 'news'}-${item.title ?? index}`}>
-                  {item.date && <time className="news-date">{item.date}</time>}
-                  {item.title && <h4>{item.title}</h4>}
-                  {item.body && <p>{item.body}</p>}
-                  {item.url && <a className="news-link" href={item.url} target="_blank" rel="noreferrer">{item.url}</a>}
-                </article>
-              )) : (
-                <p className="news-empty">{t('ui.home.newsEmpty')}</p>
-              )}
-            </div>
-          </div>
+          {/* Ligne d'info : « Modpack 1.0.0 · Minecraft 1.21 », ou l'erreur de chargement du manifest. */}
+          <p className="lede" id="message">
+            {manifest ? (
+              <>
+                <strong>{manifest.modpack.name} {manifest.modpack.version}</strong>
+                {selectedMinecraftVersion ? ` · Minecraft ${selectedMinecraftVersion}` : ''}
+              </>
+            ) : manifestError ?? t('ui.home.loading')}
+          </p>
 
-          <div className="info-card server-info-card">
-            <h3>{t('ui.home.server')}</h3>
-            
-            {loading ? (
-              <div className="server-stats">
-                <p className="stat-label">Chargement...</p>
-              </div>
-            ) : status?.online ? (
-              <div className="server-stats">
-                <div className="stat">
-                  <span className="stat-label">{t('ui.home.players')} {t('status.online')}</span>
-                  <span className="stat-value" id="count-players">{status.players_online} / {status.players_max}</span>
-                </div>
-                <div className="stat">
-                  <span className="stat-label">{t('ui.home.ping')} {t('status.average')}</span>
-                  <span className="stat-value" id="ping-value">{status.ping_ms}ms</span>
-                </div>
-              </div>
-            ) : (
-              <div className="server-stats">
-                <p className="stat-label">Hors Ligne</p>
-              </div>
-            )}
-            <div className="quick-actions">
-              <a href="#" className="mini-btn"><img src="./assets/img/discord.png" alt="" /> Discord</a>
-              <a href="#" className="mini-btn"><img src="./assets/img/internet.png" alt="" /> Site Web</a>
+          {/* Liste des serveurs, affichée seulement s'il y en a ; bloquée pendant un lancement. */}
+          {servers.length > 0 && (
+            <label className="field">
+              {t('ui.home.chooseServer')}
+              <select
+                value={selectedServer?.id ?? ''}
+                onChange={(event) => { void handleServerChange(event.target.value); }}
+                disabled={preparing || gameRunning}
+              >
+                {servers.map((server) => (
+                  <option key={server.id} value={server.id}>{server.name || server.id}</option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {/* Adresse du serveur, en police à chasse fixe et sélectionnable d'un clic. */}
+          {selectedServerAddress && (
+            <div className="address">
+              <p className="small-caps">{t('ui.home.address')}</p>
+              <code>{selectedServerAddress}</code>
             </div>
-          </div>
-        </div>
+          )}
+
+          {/* Bouton « Jouer » : texte selon l'état (préparation / en cours / jouer). */}
+          <button className="play-button" onClick={handlePlayClick} disabled={preparing || gameRunning || !manifest}>
+            {preparing ? t('ui.home.download.preparing') : gameRunning ? t('ui.home.download.running') : t('ui.home.play')}
+          </button>
+
+          {/* Message de progression avec un trait qui défile pendant la préparation.
+              `aria-live` fait lire le message par les lecteurs d'écran quand il change. */}
+          {preparationMessage && (
+            <div className={`download-status${preparing ? ' is-active' : ''}`} role="status" aria-live="polite">
+              {preparing && <span className="download-bar" aria-hidden="true" />}
+              <span>{preparationMessage}</span>
+            </div>
+          )}
+        </section>
       </div>
+
+      {/* ===== Le serveur et ses actualités, comme la section « Rejoindre » de l'IDP ===== */}
+      <section className="join">
+        <div className="section-head">
+          <h2>{t('ui.home.server')}</h2>
+          <span className="small-caps">{selectedServer?.name ?? ''}</span>
+        </div>
+
+        <div className="join-grid">
+          {/* Gauche : nombre de joueurs connectés en très grand, puis la latence. */}
+          <div className="server-summary">
+            <p className="small-caps">{t('ui.home.players')}</p>
+            {loading ? (
+              <p className="muted">{t('ui.home.loading')}</p>
+            ) : status?.online ? (
+              <>
+                <p className="online">
+                  <span className="count" id="count-players">{status.players_online}</span>
+                  / {status.players_max} {t('ui.home.playersOnline')}
+                </p>
+                <p className="small-caps">{t('ui.home.latency')}</p>
+                <p className="ping" id="ping-value">{status.ping_ms} ms</p>
+              </>
+            ) : (
+              <p className="muted">{t('status.offline')}</p>
+            )}
+          </div>
+
+          {/* Droite : les actualités, séparées par des filets. */}
+          <div className="news">
+            <p className="small-caps">{t('ui.home.news')}</p>
+            {news.length > 0 ? (
+              <ul>
+                {news.map((item, index) => (
+                  <li className="news-item" key={`${item.date ?? 'news'}-${item.title ?? index}`}>
+                    {item.date && <time className="news-date small-caps">{item.date}</time>}
+                    {item.title && <h3>{item.title}</h3>}
+                    {item.body && <p>{item.body}</p>}
+                    {item.url && <a className="news-link" href={item.url} target="_blank" rel="noreferrer">{item.url}</a>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">{t('ui.home.newsEmpty')}</p>
+            )}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

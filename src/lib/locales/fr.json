@@ -25,7 +25,11 @@
       "server": "Serveur",
       "players": "Joueurs",
       "ping": "Ping",
-      "status": "Statut"
+      "status": "Statut",
+      "address": "Adresse du serveur",
+      "loading": "Chargement…",
+      "playersOnline": "joueurs en ligne",
+      "latency": "Latence"
     },
     "info": {
       "header": {
@@ -53,15 +57,13 @@
       "login": {
         "eyebrow": "CONNEXION",
         "title": "Compte Heretic",
-        "description": "Utilise ton adresse e-mail ou ton pseudo et ton mot de passe Heretic.",
-        "identifier": "E-mail ou pseudo",
-        "identifierPlaceholder": "joueur@exemple.fr",
-        "password": "Mot de passe",
-        "submit": "Se connecter",
-        "pending": "Connexion…",
+        "description": "Le launcher ouvre le site dans ton navigateur : connecte-toi, puis autorise le launcher. Ton mot de passe ne passe jamais par le launcher.",
+        "submit": "Se connecter avec le site",
+        "waiting": "Connecte-toi dans ton navigateur puis clique sur « Autoriser ». Le launcher se connecte tout seul ensuite.",
+        "reopen": "Rouvrir le navigateur",
+        "cancel": "Annuler",
         "register": "Créer un compte",
-        "forgot": "Mot de passe oublié ?",
-        "server": "Serveur d'authentification : {{url}}"
+        "server": "Site : {{url}}"
       },
       "list": {
         "title": "Mes profils",
@@ -163,5 +165,18 @@
   "dynamic": {
     "version_label": "Version {{app.version}} (Build {{app.build}})",
     "welcome": "Bienvenue {{username}}"
+  },
+  "nav": {
+    "label": "Navigation",
+    "home": "Accueil",
+    "info": "Infos",
+    "browser": "Navigateur",
+    "settings": "Paramètres",
+    "website": "Site web"
+  },
+  "window": {
+    "minimize": "Réduire",
+    "maximize": "Agrandir",
+    "close": "Fermer"
   }
 }
