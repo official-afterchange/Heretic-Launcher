@@ -103,9 +103,13 @@ export default function layout() {
           data-tauri-drag-region : on peut déplacer la fenêtre en attrapant ces zones vides
           (Tauri ne réagit que sur l'élément qui porte l'attribut, pas sur les liens qu'il contient). */}
       <header className="topnav" data-tauri-drag-region>
-        {/* Colonne 1 : le nom du serveur, comme la « marque » en haut à gauche de l'IDP. */}
+        {/* Colonne 1 : le logo (l'éclipse) et le nom du serveur, comme la « marque » en haut à gauche de l'IDP.
+            L'image ignore la souris (CSS) : on attrape la fenêtre à travers elle pour la déplacer. */}
         <div className="navcol" data-tauri-drag-region>
-          <span className="mark" data-tauri-drag-region>Heretic</span>
+          <span className="mark" data-tauri-drag-region>
+            <img className="symbol" src="/assets/img/symbol.svg" alt="" draggable={false} />
+            Heretic
+          </span>
         </div>
 
         {/* Colonne 2 : pages principales. */}
