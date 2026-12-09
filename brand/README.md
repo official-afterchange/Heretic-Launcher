@@ -21,7 +21,8 @@ site, éclairé comme la statue du joueur 3D (lumière venant d'en haut à gauch
 | `svg/lockup-horizontal*.svg` | Symbole + « HERETIC » côte à côte (en-têtes, bannières) |
 | `svg/lockup-stacked*.svg` | Symbole au-dessus de « HERETIC » (affiches, écran de démarrage) |
 | `svg/wordmark*.svg` | Le mot seul |
-| `icons/app-icon.svg`, `app-icon-*.png` | Icône d'application : symbole blanc cassé sur carré noir |
+| `icons/taskbar/` | **Icône du launcher** (barre des tâches, exécutable) : sans fond, soleil noir rempli, lumière blanc cassé et fin liseré noir, lisible sur une barre claire comme sombre ; éclipse seule en 16/24/32 px |
+| `icons/app-icon.svg`, `app-icon-*.png` | Icône sur carré noir (web, PWA, réseaux sociaux) |
 | `icons/favicon.svg`, `favicon.ico`, `favicon-*.png` | Favicon : éclipse seule sur carré noir (le `.ico` contient l'éclipse en 16/24/32 px et le symbole complet en 48/64/256 px) |
 | `png/*-on-black-*.png` | Rendus prêts à partager, sur fond noir |
 | `tools/build_logo.py` | Script qui reconstruit tous les SVG (géométrie, rayons, mot en tracés) |
@@ -70,9 +71,13 @@ pip install fonttools
 python brand/tools/build_logo.py chemin/vers/BodoniModa.ttf sortie/
 ```
 
-Les icônes du launcher (`src-tauri/icons/`) se régénèrent avec `npx tauri icon brand/icons/app-icon-1024.png`
-(ne copier que les fichiers déjà présents), puis en remplaçant `icon.ico` et `32x32.png` par
-`brand/icons/favicon.ico` et `favicon-32.png`, qui montrent l'éclipse seule aux petites tailles.
+Les icônes transparentes se reconstruisent avec
+`python brand/tools/taskbar_icons.py brand/tools brand/svg <sortie>` (le liseré est recalculé à chaque taille).
+Celles du launcher (`src-tauri/icons/`) se régénèrent avec
+`npx tauri icon brand/icons/taskbar/taskbar-icon-1024.png -o <dossier-temporaire>` : ne copier que les
+fichiers déjà présents dans `src-tauri/icons/`, puis remplacer `icon.ico` et `32x32.png` par
+`brand/icons/taskbar/icon.ico` et `taskbar-icon-32.png`, qui montrent l'éclipse seule aux petites tailles.
+Tauri exige des PNG en **RGBA** (avec transparence) : un PNG en RGB fait échouer la compilation sous Linux.
 
 ## Limites
 
