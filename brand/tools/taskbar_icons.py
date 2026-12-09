@@ -38,10 +38,11 @@ def disc_svg(cx, cy, r, viewbox, name):
 VB_FULL = "12 12 222 222"
 full = tight("symbol.svg", VB_FULL, "full.svg")
 full_disc = disc_svg(128 + 8 + 5.5, 128 + 8 + 5.5, 64, VB_FULL, "full-disc.svg")
-# Éclipse seule (petites tailles) : cercle extérieur de rayon 108 centré en 128.
-VB_SMALL = "14 14 228 228"
-small = tight("symbol-small.svg", VB_SMALL, "small.svg")
-small_disc = disc_svg(136, 136, 86, VB_SMALL, "small-disc.svg")
+# Petites tailles (16 à 32 px) : symbol-small-rays.svg, la même éclipse avec une couronne plus épaisse
+# (soleil noir de rayon 56 décalé de 5) et des rayons plus larges et moins creusés, visibles même à 16 px.
+VB_SMALL = "-4 -4 264 264"
+small = tight("symbol-small-rays.svg", VB_SMALL, "small.svg")
+small_disc = disc_svg(133, 133, 56, VB_SMALL, "small-disc.svg")
 
 
 def dilate(mask, radius):

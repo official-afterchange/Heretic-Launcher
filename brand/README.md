@@ -16,12 +16,13 @@ site, éclairé comme la statue du joueur 3D (lumière venant d'en haut à gauch
 | `svg/symbol.svg` | Symbole seul, version de référence (noir) |
 | `svg/symbol-mono-f2efe9.svg` | Symbole blanc cassé, **pour les fonds noirs** (usage principal) |
 | `svg/symbol-black.svg` / `symbol-white.svg` | Une couleur, noir ou blanc pur |
-| `svg/symbol-small.svg` | Éclipse sans rayons, pour **32 px et moins** |
+| `svg/symbol-small.svg` | Éclipse sans rayons, pour les favicons web de **32 px et moins** |
+| `svg/symbol-small-rays.svg` | Version petite taille **avec rayons** (couronne plus épaisse, rayons larges et peu creusés), pour l'icône du launcher en 16 à 32 px |
 | `svg/symbol-square.svg` | Symbole centré avec marge (avatar, réseaux sociaux) |
 | `svg/lockup-horizontal*.svg` | Symbole + « HERETIC » côte à côte (en-têtes, bannières) |
 | `svg/lockup-stacked*.svg` | Symbole au-dessus de « HERETIC » (affiches, écran de démarrage) |
 | `svg/wordmark*.svg` | Le mot seul |
-| `icons/taskbar/` | **Icône du launcher** (barre des tâches, exécutable) : sans fond, soleil noir rempli, lumière blanc cassé et fin liseré noir, lisible sur une barre claire comme sombre ; éclipse seule en 16/24/32 px |
+| `icons/taskbar/` | **Icône du launcher** (barre des tâches, exécutable) : sans fond, soleil noir rempli, lumière blanc cassé et fin liseré noir, lisible sur une barre claire comme sombre ; en 16/24/32 px, `symbol-small-rays.svg` (rayons épaissis) |
 | `icons/app-icon.svg`, `app-icon-*.png` | Icône sur carré noir (web, PWA, réseaux sociaux) |
 | `icons/favicon.svg`, `favicon.ico`, `favicon-*.png` | Favicon : éclipse seule sur carré noir (le `.ico` contient l'éclipse en 16/24/32 px et le symbole complet en 48/64/256 px) |
 | `png/*-on-black-*.png` | Rendus prêts à partager, sur fond noir |
@@ -76,7 +77,7 @@ Les icônes transparentes se reconstruisent avec
 Celles du launcher (`src-tauri/icons/`) se régénèrent avec
 `npx tauri icon brand/icons/taskbar/taskbar-icon-1024.png -o <dossier-temporaire>` : ne copier que les
 fichiers déjà présents dans `src-tauri/icons/`, puis remplacer `icon.ico` et `32x32.png` par
-`brand/icons/taskbar/icon.ico` et `taskbar-icon-32.png`, qui montrent l'éclipse seule aux petites tailles.
+`brand/icons/taskbar/icon.ico` et `taskbar-icon-32.png`, dessinés avec `symbol-small-rays.svg` aux petites tailles.
 Tauri exige des PNG en **RGBA** (avec transparence) : un PNG en RGB fait échouer la compilation sous Linux.
 
 ## Limites
