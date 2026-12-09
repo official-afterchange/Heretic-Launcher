@@ -14,9 +14,13 @@ il les fait signer.
 
 1. Relire les conditions sur <https://signpath.org/> (elles peuvent évoluer). Celles connues :
    licence open source reconnue (MIT ✔), dépôt public (✔), binaires compilés depuis le dépôt par la
-   CI (✔), politique de signature visible sur la page du projet (section *Code signing policy* du
-   [README](../README.md) ✔), **double authentification (2FA)** activée sur GitHub et sur SignPath
-   pour chaque membre de l'équipe.
+   CI (✔), **double authentification (2FA)** activée sur GitHub et sur SignPath pour chaque membre
+   de l'équipe, et une politique de signature visible sur la page du projet. Elle a été retirée du
+   [README](../README.md) tant que les installateurs ne sont pas signés : avant la demande, y remettre
+   une section *Code signing policy* avec la phrase exigée (« Free code signing provided by
+   [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org) »)
+   et les rôles de l'équipe (*Committers and reviewers*, *Approvers*). Le terme *Code signing policy*
+   doit aussi apparaître dans les notes de release.
 2. Remplir le formulaire de demande sur <https://signpath.org/apply> avec l'adresse du dépôt.
 3. Attendre leur réponse : ils créent l'organisation et le projet dans SignPath.
 
