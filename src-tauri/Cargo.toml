@@ -8,6 +8,7 @@
 [package]
 name = "heretic-launcher"
 version = "0.1.0"
+license = "MIT"
 description = "A Tauri App"
 authors = ["you"]
 # Édition 2024 du langage Rust (permet notamment `let ... else` et les chaînes `if let ... &&`).

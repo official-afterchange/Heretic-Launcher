@@ -1,0 +1,200 @@
+# ============================================================================
+#  Fichier généré par Claude (Anthropic) via Claude Code le 09/12/2026.
+# ============================================================================
+
+# Publication d'une version (GitHub Actions).
+# Déclenché en poussant un tag de version, ex. :  git tag v0.2.0 && git push origin v0.2.0
+#   1. job « build »   : compile les installateurs des 4 plateformes (comme la CI) ;
+#                        sous Windows, les fait signer par SignPath (voir plus bas) ;
+#   2. job « release » : crée une release GitHub en BROUILLON avec les installateurs et
+#                        leurs empreintes SHA-256. On relit les notes, puis on clique sur « Publier ».
+#
+# Signature Windows avec SignPath Foundation (gratuite pour les projets open source) :
+# l'étape ne s'exécute que si ces réglages existent dans GitHub
+# (Settings → Secrets and variables → Actions) :
+#   - secret   SIGNPATH_API_TOKEN           : jeton d'un utilisateur CI de SignPath ;
+#   - variable SIGNPATH_ORGANIZATION_ID     : identifiant de l'organisation SignPath ;
+#   - variable SIGNPATH_PROJECT_SLUG        : nom court du projet dans SignPath ;
+#   - variable SIGNPATH_SIGNING_POLICY_SLUG : politique de signature (ex. « release-signing »).
+# Sans eux, les installateurs sont publiés non signés. Détails : docs/code-signing.md.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  # Lancement manuel (onglet Actions) : compile et signe, mais ne crée pas de release.
+  workflow_dispatch:
+
+# Droits minimaux par défaut ; le job « release » demande en plus l'écriture.
+permissions:
+  contents: read
+
+# Deux publications de la même version ne tournent jamais en même temps.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Compilation des installateurs, une machine par plateforme (matrice)
+  # ---------------------------------------------------------------------------
+  build:
+    name: Build ${{ matrix.name }}
+    # `actions: read` : SignPath télécharge l'artefact non signé à travers l'API de GitHub.
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-latest
+            rust-target: x86_64-pc-windows-msvc
+            bundles: msi,nsis
+            # Fichiers à publier, relatifs au dossier `bundle/` produit par Tauri.
+            installers: nsis/*-setup.exe msi/*.msi
+          - name: Linux x64
+            os: ubuntu-24.04
+            rust-target: x86_64-unknown-linux-gnu
+            bundles: deb
+            installers: deb/*.deb
+          - name: macOS Intel
+            os: macos-15-intel
+            rust-target: x86_64-apple-darwin
+            bundles: dmg
+            installers: dmg/*.dmg
+          - name: macOS Apple Silicon
+            os: macos-15
+            rust-target: aarch64-apple-darwin
+            bundles: dmg
+            installers: dmg/*.dmg
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Dépendances système, seulement sur Linux.
+      - name: Install Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            curl \
+            file \
+            libayatana-appindicator3-dev \
+            libssl-dev \
+            libwebkit2gtk-4.1-dev \
+            libxdo-dev \
+            patchelf \
+            librsvg2-dev
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Rust target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust-target }}
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Build native installer
+        run: npm run tauri -- build --target ${{ matrix.rust-target }} --bundles ${{ matrix.bundles }}
+
+      # Copie les installateurs finaux dans un dossier plat `installers/`
+      # (sans les fichiers de travail des outils d'empaquetage).
+      - name: Collect installers
+        shell: bash
+        run: |
+          mkdir -p installers
+          cd "src-tauri/target/${{ matrix.rust-target }}/release/bundle"
+          for pattern in ${{ matrix.installers }}; do
+            cp $pattern "$GITHUB_WORKSPACE/installers/"
+          done
+          ls -l "$GITHUB_WORKSPACE/installers"
+
+      # --- Signature Windows (seulement si SignPath est configuré) ---
+
+      # SignPath signe un artefact GitHub : on envoie d'abord les installateurs non signés.
+      - name: Upload unsigned Windows installers
+        id: unsigned
+        if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-windows
+          path: installers/*
+          if-no-files-found: error
+          retention-days: 1
+
+      # Demande la signature et attend le résultat (la politique de signature peut exiger
+      # une approbation manuelle dans SignPath). Les fichiers signés remplacent ceux de `installers/`.
+      # La configuration d'artefact par défaut du projet SignPath doit signer `*.exe` et `*.msi`
+      # à la racine du zip (voir docs/code-signing.md).
+      - name: Sign Windows installers with SignPath
+        if: steps.unsigned.outcome == 'success'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: installers
+
+      # Installateurs finaux (signés si SignPath est configuré), récupérés par le job « release ».
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: heretic-launcher-${{ matrix.rust-target }}
+          path: installers/*
+          if-no-files-found: error
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # Release GitHub en brouillon (seulement pour un tag de version)
+  # ---------------------------------------------------------------------------
+  release:
+    name: Draft GitHub release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      # Récupère les installateurs des 4 plateformes dans un seul dossier.
+      - name: Download installers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: heretic-launcher-*
+          path: installers
+          merge-multiple: true
+
+      - name: Compute checksums
+        working-directory: installers
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      # Brouillon : rien n'est visible publiquement avant d'avoir relu et cliqué sur « Publier ».
+      # Les notes sont pré-remplies à partir des pull requests fusionnées depuis la version précédente.
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" installers/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --generate-notes \
+            --title "Heretic Launcher ${GITHUB_REF_NAME#v}"
