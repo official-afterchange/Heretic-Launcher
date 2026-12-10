@@ -45,7 +45,9 @@ fn bake_env_defaults() {
     // de priorité. Fichier absent ou illisible → liste vide (avec un avertissement s'il est mal formé).
     let file_vars: Vec<(String, String)> = match dotenvy::from_path_iter(&env_path) {
         Ok(iter) => iter.filter_map(Result::ok).collect(),
-        Err(dotenvy::Error::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(dotenvy::Error::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
+            Vec::new()
+        }
         Err(error) => {
             println!("cargo:warning=Fichier .env illisible : {error}");
             Vec::new()
@@ -57,7 +59,9 @@ fn bake_env_defaults() {
         println!("cargo:rerun-if-env-changed={name}");
 
         // Une valeur vide compte comme absente (la CI passe une chaîne vide si la variable n'est pas réglée).
-        let from_shell = std::env::var(name).ok().filter(|value| !value.trim().is_empty());
+        let from_shell = std::env::var(name)
+            .ok()
+            .filter(|value| !value.trim().is_empty());
         let from_file = file_vars
             .iter()
             .find(|(key, _)| key == name)
