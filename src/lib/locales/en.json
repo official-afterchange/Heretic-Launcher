@@ -38,8 +38,8 @@
       },
       "content": {
         "overview": "Overview",
-        "description": "Butterfly Launcher is an all-in-one solution connected to a Minecraft server, designed to simplify access and configuration for players.",
-        "stack": "Built with Electron and Node.js, it automatically syncs mods and resources via an Nginx server."
+        "description": "Heretic Launcher is the custom Minecraft client/launcher for the Heretic ecosystem, which bypasses the official Microsoft/Mojang authentication via Heretic IDP.",
+        "stack": "Built as a fast, lightweight app, it automatically downloads and updates the files and resources you need while securely managing your login through our account system."
       },
       "version": {
         "title": "Current Version",
