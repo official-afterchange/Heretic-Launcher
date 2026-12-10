@@ -5,24 +5,16 @@
 # Publication d'une version (GitHub Actions).
 # Déclenché en poussant un tag de version, ex. :  git tag v0.2.0 && git push origin v0.2.0
 #   1. job « build »   : compile les installateurs des 4 plateformes (comme la CI) ;
-#                        sous Windows, les fait signer par SignPath (voir plus bas) ;
 #   2. job « release » : crée une release GitHub en BROUILLON avec les installateurs et
 #                        leurs empreintes SHA-256. On relit les notes, puis on clique sur « Publier ».
 #
-# Signature Windows avec SignPath Foundation (gratuite pour les projets open source) :
-# l'étape ne s'exécute que si ces réglages existent dans GitHub
-# (Settings → Secrets and variables → Actions) :
-#   - secret   SIGNPATH_API_TOKEN           : jeton d'un utilisateur CI de SignPath ;
-#   - variable SIGNPATH_ORGANIZATION_ID     : identifiant de l'organisation SignPath ;
-#   - variable SIGNPATH_PROJECT_SLUG        : nom court du projet dans SignPath ;
-#   - variable SIGNPATH_SIGNING_POLICY_SLUG : politique de signature (ex. « release-signing »).
-# Sans eux, les installateurs sont publiés non signés. Détails : docs/code-signing.md.
+# Les installateurs Windows ne sont pas signés (SignPath retiré le 10/12/2026).
 name: Release
 
 on:
   push:
     tags: ['v*']
-  # Lancement manuel (onglet Actions) : compile et signe, mais ne crée pas de release.
+  # Lancement manuel (onglet Actions) : compile, mais ne crée pas de release.
   workflow_dispatch:
 
 # Droits minimaux par défaut ; le job « release » demande en plus l'écriture.
@@ -40,10 +32,8 @@ jobs:
   # ---------------------------------------------------------------------------
   build:
     name: Build ${{ matrix.name }}
-    # `actions: read` : SignPath télécharge l'artefact non signé à travers l'API de GitHub.
     permissions:
       contents: read
-      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -110,7 +100,12 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm ci
 
+      # Pas de .env en CI : les adresses intégrées au launcher viennent des variables du dépôt
+      # (Settings → Secrets and variables → Actions → Variables). Non réglées → serveurs locaux.
       - name: Build native installer
+        env:
+          HERETIC_AUTH_URL: ${{ vars.HERETIC_AUTH_URL }}
+          HERETIC_MANIFEST_URL: ${{ vars.HERETIC_MANIFEST_URL }}
         run: npm run tauri -- build --target ${{ matrix.rust-target }} --bundles ${{ matrix.bundles }}
 
       # Copie les installateurs finaux dans un dossier plat `installers/`
@@ -125,37 +120,7 @@ jobs:
           done
           ls -l "$GITHUB_WORKSPACE/installers"
 
-      # --- Signature Windows (seulement si SignPath est configuré) ---
-
-      # SignPath signe un artefact GitHub : on envoie d'abord les installateurs non signés.
-      - name: Upload unsigned Windows installers
-        id: unsigned
-        if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: unsigned-windows
-          path: installers/*
-          if-no-files-found: error
-          retention-days: 1
-
-      # Demande la signature et attend le résultat (la politique de signature peut exiger
-      # une approbation manuelle dans SignPath). Les fichiers signés remplacent ceux de `installers/`.
-      # La configuration d'artefact par défaut du projet SignPath doit signer `*.exe` et `*.msi`
-      # à la racine du zip (voir docs/code-signing.md).
-      - name: Sign Windows installers with SignPath
-        if: steps.unsigned.outcome == 'success'
-        uses: signpath/github-action-submit-signing-request@v1
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
-          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
-          wait-for-completion: true
-          wait-for-completion-timeout-in-seconds: 3600
-          output-artifact-directory: installers
-
-      # Installateurs finaux (signés si SignPath est configuré), récupérés par le job « release ».
+      # Installateurs finaux, récupérés par le job « release ».
       - name: Upload installers
         uses: actions/upload-artifact@v4
         with:

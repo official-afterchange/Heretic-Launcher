@@ -7,7 +7,7 @@
 
 [package]
 name = "heretic-launcher"
-version = "0.1.0"
+version = "0.2.0"
 license = "MIT"
 description = "A Tauri App"
 authors = ["you"]
@@ -26,6 +26,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 # Dépendances utilisées uniquement par build.rs.
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+# Lecture du .env à la compilation, pour intégrer ses valeurs au binaire.
+dotenvy = "0.15"
 
 [dependencies]
 # Framework d'application de bureau (fenêtre + pont Rust ↔ JavaScript).
