@@ -2,6 +2,7 @@
 //  Fichier généré par Claude (Anthropic).
 //  Commentaires détaillés ajoutés via Claude Code le 02/12/2026.
 //  Refonte au style de Heretic IDP via Claude Code le 09/12/2026.
+//  Port par défaut (25565) masqué dans l'adresse affichée via Claude Code le 10/12/2026.
 // ============================================================================
 
 // Page d'accueil (route /) : le joueur en 3D sous son halo et le nom du modpack en grand,
@@ -96,6 +97,16 @@ function serverAddress(server: PackServer) {
   // Déjà « hôte:port ».
   if (colonCount === 1 && /^.+:\d+$/.test(address)) return address;
   return `${address}:${port}`;
+}
+
+/**
+ * Adresse telle qu'on l'affiche au joueur : sans « :25565 », le port par défaut de Minecraft,
+ * que le jeu ajoute de lui-même (« play.exemple.fr:25565 » → « play.exemple.fr »).
+ * Un autre port reste affiché, car il faut le taper dans Minecraft.
+ * Seul l'affichage change : le statut du serveur est toujours demandé avec l'adresse complète.
+ */
+function displayAddress(address: string) {
+  return address.replace(/:25565$/, '');
 }
 
 export default function Home() {
@@ -233,7 +244,7 @@ export default function Home() {
           {selectedServerAddress && (
             <div className="address">
               <p className="small-caps">{t('ui.home.address')}</p>
-              <code>{selectedServerAddress}</code>
+              <code>{displayAddress(selectedServerAddress)}</code>
             </div>
           )}
 
