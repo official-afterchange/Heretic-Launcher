@@ -39,7 +39,7 @@
       "content": {
         "overview": "Aperçu",
         "description": "Heretic Launcher est le client/lanceur Minecraft personnalisé de l'écosystème Heretic, qui contourne l'authentification officielle Microsoft/Mojang via Heretic IDP.",
-        "stack": "Conçu comme une application légère et rapide, il télécharge et met à jour automatiquement les fichiers et ressources nécessaires, tout en gérant ta connexion en toute sécurité via notre système de compte.."
+        "stack": "Conçu comme une application légère et rapide, il télécharge et met à jour automatiquement les fichiers et ressources nécessaires, tout en gérant ta connexion en toute sécurité via notre système de compte."
       },
       "version": {
         "title": "Version actuelle",
