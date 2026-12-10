@@ -26,6 +26,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 # Dépendances utilisées uniquement par build.rs.
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+# Lecture du .env à la compilation, pour intégrer ses valeurs au binaire.
+dotenvy = "0.15"
 
 [dependencies]
 # Framework d'application de bureau (fenêtre + pont Rust ↔ JavaScript).

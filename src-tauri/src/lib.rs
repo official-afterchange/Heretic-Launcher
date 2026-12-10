@@ -159,7 +159,7 @@ pub fn run() {
 }
 
 /// En dev, charge le `.env` à la racine du projet (les variables déjà définies sont prioritaires).
-/// Ignoré dans les builds release : seules les variables d'environnement réelles comptent.
+/// En release, le fichier n'est pas lu au lancement : ses valeurs sont déjà intégrées au binaire par build.rs.
 fn load_dev_env() {
     // Ce bloc n'est compilé qu'en mode debug (`npm run tauri dev`) ; il disparaît du binaire release.
     #[cfg(debug_assertions)]

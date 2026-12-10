@@ -22,8 +22,12 @@ use crate::storage::{
     paths::AppPaths,
 };
 
-/// URL par défaut du manifest (API locale de test). Surchargée par `HERETIC_MANIFEST_URL`.
-const DEFAULT_MANIFEST_URL: &str = "http://localhost:81/api/manifest";
+/// URL par défaut du manifest : celle du `.env` au moment de la compilation (intégrée par build.rs),
+/// sinon l'API locale de test. Surchargée au lancement par `HERETIC_MANIFEST_URL`.
+const DEFAULT_MANIFEST_URL: &str = match option_env!("HERETIC_MANIFEST_URL_BUILD") {
+    Some(url) => url,
+    None => "http://localhost:81/api/manifest",
+};
 
 /// Valeur pouvant être écrite en texte (`"26.2"`) ou en nombre (`26.2`) dans le JSON.
 /// `untagged` : serde essaie chaque forme.
