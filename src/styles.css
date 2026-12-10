@@ -395,9 +395,16 @@ button.link:hover:not(:disabled) { background: none; color: var(--white); }
 /* Le corps se fond dans le noir vers la taille. Un voile noir plutôt qu'un masque de transparence :
    le halo, derrière, doit rester caché par le corps et non apparaître à travers. */
 .figure {
-    position: relative;
-    width: 100%;
-    height: 100%;
+    /* En position absolue sur toute la zone du halo : le joueur ne compte pas dans la mise en page.
+       Sinon, la grille de .haloed dimensionnerait sa ligne d'après la taille du canvas, que three.js
+       fixe en pixels : après un passage en plein écran, le canvas resterait grand, empêcherait son cadre
+       de rétrécir, et le joueur ne serait plus aligné sur le halo. */
+    position: absolute;
+    inset: 0;
+    /* Le joueur (et son voile) est descendu sous le halo. Le décalage est exprimé en --u, comme la taille
+       du halo et du joueur : leur position relative reste la même quelle que soit la taille de la fenêtre
+       (1,8 u = 20 px dans la fenêtre de départ de l'accueil, où --u vaut ~11 px). */
+    transform: translateY(calc(var(--u) * 1.8));
 }
 .figure::after {
     content: "";
@@ -409,13 +416,18 @@ button.link:hover:not(:disabled) { background: none; color: var(--white); }
 
 /* Le cadre du rendu WebGL remplit toute la scène ; un peu plus de contraste pour l'effet « bronze ». */
 .skin-canvas-frame {
-    width: 100%;
-    height: 100%;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
 }
 .skin-canvas-frame canvas {
     display: block;
-    width: 100%;
-    height: 100%;
+    /* Le joueur ne se manipule pas à la souris : le canvas laisse passer les clics. */
+    pointer-events: none;
+    /* three.js écrit une taille fixe en pixels sur le canvas (style en ligne) ; on la remplace par
+       la taille du cadre, qui elle suit toujours la fenêtre. */
+    width: 100% !important;
+    height: 100% !important;
     filter: contrast(1.1);
 }
 

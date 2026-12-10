@@ -116,7 +116,6 @@ export default function layout() {
         <nav className="navcol" aria-label={t('nav.label')} data-tauri-drag-region>
           <Link to="/" aria-current={current('/')}>{t('nav.home')}</Link>
           <Link to="/info" aria-current={current('/info')}>{t('nav.info')}</Link>
-          <Link to="/browser" aria-current={current('/browser')}>{t('nav.browser')}</Link>
         </nav>
 
         {/* Colonne 3 : réglages. */}

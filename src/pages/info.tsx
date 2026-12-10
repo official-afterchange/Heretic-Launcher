@@ -31,10 +31,8 @@ export default function Info() {
           <img src="./assets/img/afterchange.jpg" alt="" />
           {/* Liens sociaux (href="#" = pas encore renseignés). */}
           <p className="social-links">
-            <a href="#">Discord</a>
-            <a href="#">YouTube</a>
-            <a href="#">X</a>
-            <a href="#">GitHub</a>
+            <a href="https://discord.com/users/655463596393889792" target="_blank" rel="noreferrer">Discord</a>
+            <a href="https://github.com/official-afterchange" target="_blank" rel="noreferrer">GitHub</a>
           </p>
         </div>
 
