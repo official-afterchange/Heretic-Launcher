@@ -7,6 +7,8 @@
 # À chaque push ou pull request sur `main` :
 #   1. job « test »  : formatage Rust, tests Rust, lint + build du frontend, build de la doc ;
 #   2. job « build » : si les tests passent, compile les installateurs pour Windows, Linux et macOS.
+# Le workflow « Release » l'appelle aussi (workflow_call) avec `tests-only` : seul le job « test » tourne,
+# et la release ne compile ses installateurs que s'il réussit.
 name: CI
 
 # Déclencheurs : push/PR sur main, ou lancement manuel depuis l'onglet Actions.
@@ -16,6 +18,13 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  # Appel depuis un autre workflow (release.yml).
+  workflow_call:
+    inputs:
+      tests-only:
+        description: Lancer seulement le job « test », sans compiler les installateurs.
+        type: boolean
+        default: false
 
 # Droits minimaux : lecture seule du dépôt.
 permissions:
@@ -103,6 +112,9 @@ jobs:
     name: Build ${{ matrix.name }}
     # Ne démarre que si le job « test » a réussi.
     needs: test
+    # Sauté quand release.yml appelle ce workflow (il compile lui-même ses installateurs).
+    # Hors workflow_call, `inputs.tests-only` est vide, donc le job tourne.
+    if: ${{ !inputs.tests-only }}
     strategy:
       # Un échec sur une plateforme n'annule pas les autres.
       fail-fast: false

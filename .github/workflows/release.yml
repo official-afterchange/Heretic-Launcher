@@ -4,6 +4,7 @@
 
 # Publication d'une version (GitHub Actions).
 # Déclenché en poussant un tag de version, ex. :  git tag v0.2.0 && git push origin v0.2.0
+#   0. job « checks »  : relance les tests de la CI (ci.yml) ; s'ils échouent, rien n'est compilé ;
 #   1. job « build »   : compile les installateurs des 4 plateformes (comme la CI) ;
 #   2. job « release » : crée une release GitHub en BROUILLON avec les installateurs et
 #                        leurs empreintes SHA-256. On relit les notes, puis on clique sur « Publier ».
@@ -28,10 +29,21 @@ concurrency:
 
 jobs:
   # ---------------------------------------------------------------------------
+  # Tests et vérifications : le job « test » de ci.yml, sans ses compilations
+  # ---------------------------------------------------------------------------
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+    with:
+      tests-only: true
+
+  # ---------------------------------------------------------------------------
   # Compilation des installateurs, une machine par plateforme (matrice)
   # ---------------------------------------------------------------------------
   build:
     name: Build ${{ matrix.name }}
+    # Ne démarre que si les tests ont réussi.
+    needs: checks
     permissions:
       contents: read
     strategy:
