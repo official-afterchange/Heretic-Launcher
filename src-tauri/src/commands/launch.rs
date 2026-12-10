@@ -1,6 +1,7 @@
 // ============================================================================
 //  Fichier généré par Claude (Anthropic).
 //  Commentaires détaillés ajoutés via Claude Code le 02/12/2026.
+//  Java lancé sans fenêtre de console sous Windows via Claude Code le 10/12/2026.
 // ============================================================================
 
 // Lancement de Minecraft : c'est le fichier qui orchestre tout quand le joueur clique « Jouer ».
@@ -405,9 +406,28 @@ fn find_java(root: &Path) -> Option<PathBuf> {
     None
 }
 
+/// Prépare une commande qui lance Java SANS fenêtre de console sous Windows.
+///
+/// Le launcher utilise `java.exe` (et non `javaw.exe`) pour pouvoir lire la sortie du jeu et l'écrire
+/// dans les logs. Mais `java.exe` est un programme « console » : lancé depuis le launcher, qui n'a pas
+/// de console, Windows lui en ouvre une nouvelle. Cette fenêtre restait ouverte pendant toute la partie,
+/// et la fermer tuait le jeu. `CREATE_NO_WINDOW` demande à Windows de ne pas créer cette fenêtre ;
+/// la sortie du jeu reste lisible, car elle passe par des tubes (`Stdio::piped`), pas par la console.
+/// Sur macOS et Linux, rien ne change.
+fn java_command(java_path: &str) -> Command {
+    let mut command = Command::new(java_path);
+    #[cfg(windows)]
+    {
+        /// Drapeau de création de processus Windows : pas de fenêtre de console.
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
+
 /// Exécute `<java_path> -version` et renvoie la version majeure, ou `None` si Java est introuvable.
 async fn java_major(java_path: &str) -> Option<u32> {
-    let output = Command::new(java_path)
+    let output = java_command(java_path)
         .arg("-version")
         .output()
         .await
@@ -952,7 +972,8 @@ async fn run(
         &paths.libraries,
         server_address.as_deref(),
     )?;
-    let mut child = Command::new(&java_path)
+    // `java_command` : pas de fenêtre de console sous Windows (voir sa documentation).
+    let mut child = java_command(&java_path)
         .args(args)
         // Le dossier courant du jeu = son dossier de jeu (mondes, options…).
         .current_dir(&prepared.game_dir)
